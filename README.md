@@ -7,6 +7,7 @@ AgentZero convenes a business decision panel covering research, finance, marketi
 ## Preview
 
 ![AgentZero — Brief](docs/screenshots/desktop-brief.png)
+![AgentZero — Live Voice Boardroom](docs/screenshots/desktop-live-boardroom.png)
 ![AgentZero — CEO Decision](docs/screenshots/desktop-decision.png)
 
 ## Local setup

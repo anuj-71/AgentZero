@@ -37,6 +37,11 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
             <span>Brief</span>
           </button>
+          <button type="button" class="nav-link" data-page="page_room" id="nav_page_room">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            <span>Live Boardroom</span>
+            <span class="nav-dot" id="dot_room" hidden></span>
+          </button>
           <button type="button" class="nav-link" data-page="page2" id="nav_page2">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
             <span>Analysis</span>
@@ -223,6 +228,44 @@
                 </li>
               </ol>
             </aside>
+          </div>
+        </section>
+
+        <!-- PAGE: LIVE VOICE BOARDROOM -->
+        <section class="page-section" id="page_room">
+          <div class="page-head page-head-row">
+            <div>
+              <p class="eyebrow">Real-Time Streaming &amp; Voice</p>
+              <h2>Live Boardroom</h2>
+              <p class="page-desc">Each agent streams its real analysis live as it finishes, with ElevenLabs voice synthesis and automatic browser TTS fallback.</p>
+            </div>
+            <div class="voice-controls">
+              <span class="voice-engine-pill" id="voice_engine_pill" data-engine="elevenlabs">Voice: Ready</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="voice_toggle_btn" aria-pressed="true">Voice On</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="voice_replay_btn" disabled>Replay All</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="voice_skip_btn" disabled>Skip</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="voice_stop_btn" disabled>Stop</button>
+            </div>
+          </div>
+
+          <div class="room-seats" id="room_seats" aria-label="Boardroom seats">
+            <div class="seat-card" data-seat="research"><div class="seat-top"><span class="role-dot dot-emerald"></span><span class="seat-state">Idle</span></div><strong>Research</strong><span class="seat-role">Market &amp; risks</span><span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span></div>
+            <div class="seat-card" data-seat="finance"><div class="seat-top"><span class="role-dot dot-blue"></span><span class="seat-state">Idle</span></div><strong>Finance</strong><span class="seat-role">Unit economics</span><span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span></div>
+            <div class="seat-card" data-seat="marketing"><div class="seat-top"><span class="role-dot dot-violet"></span><span class="seat-state">Idle</span></div><strong>Marketing</strong><span class="seat-role">Growth &amp; positioning</span><span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span></div>
+            <div class="seat-card" data-seat="challenge"><div class="seat-top"><span class="role-dot dot-rose"></span><span class="seat-state">Idle</span></div><strong>Conflict</strong><span class="seat-role">Tension review</span><span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span></div>
+            <div class="seat-card" data-seat="credit_risk"><div class="seat-top"><span class="role-dot dot-amber"></span><span class="seat-state">Idle</span></div><strong>Credit Risk</strong><span class="seat-role">Default stress test</span><span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span></div>
+            <div class="seat-card" data-seat="compliance"><div class="seat-top"><span class="role-dot dot-cyan"></span><span class="seat-state">Idle</span></div><strong>Compliance</strong><span class="seat-role">RBI guardrails</span><span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span></div>
+            <div class="seat-card" data-seat="ceo"><div class="seat-top"><span class="role-dot dot-indigo"></span><span class="seat-state">Idle</span></div><strong>CEO</strong><span class="seat-role">Final directive</span><span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span></div>
+          </div>
+
+          <div class="panel room-feed-panel">
+            <div class="dept-header">
+              <span class="dept-title">Live Discussion Transcript</span>
+              <span class="mono-dim" id="room_progress_count">0 / 7 agents complete</span>
+            </div>
+            <div class="room-feed" id="room_feed">
+              <div class="log-empty">Start a brief from the Brief tab to watch each agent report live and hear the discussion.</div>
+            </div>
           </div>
         </section>
 

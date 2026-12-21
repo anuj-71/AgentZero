@@ -3,19 +3,51 @@
   const MAX_HISTORY = 6;
   const PAGE_TITLES = {
     page1: "Brief & Mission Control",
+    page_room: "Live Voice Boardroom",
     page2: "Specialist Agent Analysis",
     page3: "CEO Executive Directive",
     page4: "Surprise Round — Stress Test",
     page5: "Execution Trace Log",
   };
   const NODE_ORDER = ["research", "finance", "marketing", "challenge", "credit_risk", "compliance", "ceo"];
+  const ROLE_COLORS = {
+    research: "dot-emerald",
+    finance: "dot-blue",
+    marketing: "dot-violet",
+    challenge: "dot-rose",
+    credit_risk: "dot-amber",
+    compliance: "dot-cyan",
+    ceo: "dot-indigo",
+    surprise: "dot-amber",
+  };
+  // Distinct pitch/rate profiles for browser Web Speech API fallback
+  const BROWSER_VOICE_PROFILE = {
+    research: { pitch: 1.08, rate: 1.02 },
+    finance: { pitch: 0.96, rate: 0.98 },
+    marketing: { pitch: 1.15, rate: 1.05 },
+    challenge: { pitch: 0.9, rate: 1.06 },
+    credit_risk: { pitch: 0.88, rate: 0.96 },
+    compliance: { pitch: 1.0, rate: 0.97 },
+    ceo: { pitch: 0.84, rate: 0.94 },
+    surprise: { pitch: 0.84, rate: 0.95 },
+  };
 
   let completedSession = null;
   let currentBusinessProblem = "";
   let logEntries = [];
   let activeLogFilter = "ALL";
   let runTimer = null;
-  let nodeTimer = null;
+  let roomTurns = [];
+  let completedNodeSet = new Set();
+
+  // Voice Engine State (ElevenLabs -> automatic Browser SpeechSynthesis fallback)
+  let voiceEnabled = true;
+  let elevenLabsHealthy = true;
+  let speechQueue = [];
+  let isSpeaking = false;
+  let activeAudio = null;
+  let activeTurnEl = null;
+  let activeSeatKey = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -79,60 +111,291 @@
     $("status_text").textContent = label;
   }
 
-  function startPipelineProgress() {
+  // ---------- Voice Playback (ElevenLabs + Browser TTS Fallback) ----------
+  function updateVoicePill(engine, label) {
+    const pill = $("voice_engine_pill");
+    if (!pill) return;
+    pill.dataset.engine = engine;
+    pill.textContent = label;
+  }
+
+  function updateVoiceButtons() {
+    $("voice_toggle_btn").textContent = voiceEnabled ? "Voice On" : "Voice Muted";
+    $("voice_toggle_btn").setAttribute("aria-pressed", String(voiceEnabled));
+    $("voice_replay_btn").disabled = roomTurns.length === 0;
+    $("voice_skip_btn").disabled = !isSpeaking;
+    $("voice_stop_btn").disabled = !isSpeaking && speechQueue.length === 0;
+  }
+
+  function summarizeForSpeech(text) {
+    const cleaned = String(text || "")
+      .replace(/[*#`]+/g, "")
+      .replace(/---+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (cleaned.length <= 420) return cleaned;
+    const cut = cleaned.slice(0, 420);
+    const period = cut.lastIndexOf(". ");
+    return period > 180 ? cut.slice(0, period + 1) : `${cut}.`;
+  }
+
+  function clearSpeakingHighlight() {
+    if (activeTurnEl) activeTurnEl.classList.remove("speaking");
+    if (activeSeatKey) {
+      const seat = document.querySelector(`.seat-card[data-seat="${activeSeatKey}"]`);
+      if (seat) {
+        seat.classList.remove("speaking");
+        if (completedNodeSet.has(activeSeatKey)) {
+          seat.classList.add("done");
+          seat.querySelector(".seat-state").textContent = "Done";
+        }
+      }
+    }
+    activeTurnEl = null;
+    activeSeatKey = null;
+  }
+
+  function stopVoice(clearQueue = true) {
+    if (clearQueue) speechQueue = [];
+    if (activeAudio) {
+      try {
+        activeAudio.pause();
+        activeAudio.src = "";
+      } catch {
+        // Ignore media stop issues.
+      }
+      activeAudio = null;
+    }
+    if ("speechSynthesis" in window) {
+      try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+    }
+    clearSpeakingHighlight();
+    isSpeaking = false;
+    updateVoiceButtons();
+  }
+
+  function speakWithBrowserTts(text, role) {
+    return new Promise((resolve) => {
+      if (!("speechSynthesis" in window)) {
+        updateVoicePill("muted", "Voice unavailable");
+        resolve();
+        return;
+      }
+      updateVoicePill("browser", "Browser TTS fallback");
+      const utter = new SpeechSynthesisUtterance(text);
+      const profile = BROWSER_VOICE_PROFILE[role] || { pitch: 1.0, rate: 1.0 };
+      utter.pitch = profile.pitch;
+      utter.rate = profile.rate;
+      const voices = window.speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang));
+      if (voices.length > 0) {
+        const idx = Math.max(0, NODE_ORDER.indexOf(role)) % voices.length;
+        utter.voice = voices[idx];
+      }
+      utter.onend = () => resolve();
+      utter.onerror = () => resolve();
+      try {
+        window.speechSynthesis.speak(utter);
+      } catch {
+        resolve();
+      }
+    });
+  }
+
+  async function speakText(text, role) {
+    const snippet = summarizeForSpeech(text);
+    if (!snippet) return;
+
+    if (elevenLabsHealthy) {
+      try {
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: snippet, agent: role }),
+          signal: AbortSignal.timeout(15000),
+        });
+        if (res.ok && (res.headers.get("content-type") || "").includes("audio")) {
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          updateVoicePill("elevenlabs", "ElevenLabs Audio");
+          await new Promise((resolve) => {
+            const audio = new Audio(url);
+            activeAudio = audio;
+            audio.onended = () => { URL.revokeObjectURL(url); activeAudio = null; resolve(); };
+            audio.onerror = () => { URL.revokeObjectURL(url); activeAudio = null; resolve(); };
+            audio.play().catch(() => {
+              URL.revokeObjectURL(url);
+              activeAudio = null;
+              speakWithBrowserTts(snippet, role).then(resolve);
+            });
+          });
+          return;
+        }
+        // Disable ElevenLabs for the rest of this session on auth/quota rejection so we don't spam 502/503s
+        elevenLabsHealthy = false;
+      } catch {
+        elevenLabsHealthy = false;
+      }
+    }
+
+    await speakWithBrowserTts(snippet, role);
+  }
+
+  function enqueueSpeech(item) {
+    if (!voiceEnabled) return;
+    speechQueue.push(item);
+    updateVoiceButtons();
+    if (!isSpeaking) drainSpeechQueue();
+  }
+
+  async function drainSpeechQueue() {
+    if (isSpeaking || speechQueue.length === 0) return;
+    isSpeaking = true;
+    updateVoiceButtons();
+    while (speechQueue.length > 0 && voiceEnabled) {
+      const next = speechQueue.shift();
+      clearSpeakingHighlight();
+      activeSeatKey = next.role === "surprise" ? "ceo" : next.role;
+      const seat = document.querySelector(`.seat-card[data-seat="${activeSeatKey}"]`);
+      if (seat) {
+        seat.classList.remove("working");
+        seat.classList.add("speaking");
+        seat.querySelector(".seat-state").textContent = "Speaking";
+      }
+      if (next.el) {
+        activeTurnEl = next.el;
+        next.el.classList.add("speaking");
+        next.el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+      updateVoiceButtons();
+      await speakText(next.text, next.role);
+    }
+    clearSpeakingHighlight();
+    isSpeaking = false;
+    updateVoiceButtons();
+  }
+
+  // ---------- Seats & Pipeline ----------
+  function resetRoomSeats() {
+    completedNodeSet.clear();
+    roomTurns = [];
+    document.querySelectorAll(".seat-card").forEach((s) => {
+      s.classList.remove("working", "done", "speaking");
+      s.querySelector(".seat-state").textContent = "Waiting";
+    });
+    document.querySelectorAll(".pipeline-step").forEach((el) => el.classList.remove("active", "done"));
+    $("room_progress_count").textContent = "0 / 7 agents complete";
+    const feed = $("room_feed");
+    feed.replaceChildren();
+    updateVoiceButtons();
+  }
+
+  function markSeatDone(roleKey) {
+    const key = roleKey === "surprise" ? "ceo" : roleKey;
+    completedNodeSet.add(key);
+    const seat = document.querySelector(`.seat-card[data-seat="${key}"]`);
+    if (seat) {
+      seat.classList.remove("working");
+      seat.classList.add("done");
+      if (!seat.classList.contains("speaking")) seat.querySelector(".seat-state").textContent = "Done";
+    }
+    const pipe = document.querySelector(`.pipeline-step[data-node="${key}"]`);
+    if (pipe) {
+      pipe.classList.remove("active");
+      pipe.classList.add("done");
+    }
+    const count = NODE_ORDER.filter((k) => completedNodeSet.has(k)).length;
+    $("room_progress_count").textContent = `${count} / 7 agents complete`;
+    $("progress_bar").style.width = `${Math.max(10, Math.round((count / 7) * 100))}%`;
+    const nextKey = NODE_ORDER.find((k) => !completedNodeSet.has(k));
+    if (nextKey) {
+      const nextSeat = document.querySelector(`.seat-card[data-seat="${nextKey}"]`);
+      if (nextSeat && !nextSeat.classList.contains("working")) {
+        nextSeat.classList.add("working");
+        nextSeat.querySelector(".seat-state").textContent = "Thinking…";
+      }
+      const nextPipe = document.querySelector(`.pipeline-step[data-node="${nextKey}"]`);
+      if (nextPipe) nextPipe.classList.add("active");
+      $("progress_label").textContent = `Running ${nextPipe?.querySelector("strong")?.textContent || nextKey}…`;
+    }
+  }
+
+  function appendRoomTurn({ role, label, text, autoSpeak = true }) {
+    const feed = $("room_feed");
+    const empty = feed.querySelector(".log-empty");
+    if (empty) empty.remove();
+
+    const turnEl = document.createElement("article");
+    turnEl.className = "feed-turn";
+
+    const head = document.createElement("div");
+    head.className = "feed-turn-head";
+
+    const speaker = document.createElement("span");
+    speaker.className = "feed-turn-speaker";
+    const dot = document.createElement("span");
+    dot.className = `role-dot ${ROLE_COLORS[role] || "dot-indigo"}`;
+    speaker.append(dot, document.createTextNode(label));
+
+    const meta = document.createElement("span");
+    meta.className = "feed-turn-meta";
+    const ts = document.createElement("span");
+    ts.className = "mono-dim";
+    ts.textContent = new Date().toTimeString().split(" ")[0];
+    const listen = document.createElement("button");
+    listen.type = "button";
+    listen.className = "icon-copy-btn";
+    listen.textContent = "Listen";
+    listen.addEventListener("click", () => {
+      stopVoice(true);
+      const wasMuted = !voiceEnabled;
+      if (wasMuted) {
+        voiceEnabled = true;
+        updateVoiceButtons();
+      }
+      enqueueSpeech({ role, label, text, el: turnEl });
+    });
+    meta.append(ts, listen);
+
+    head.append(speaker, meta);
+
+    const body = document.createElement("div");
+    body.className = "feed-turn-body";
+    body.textContent = text;
+
+    turnEl.append(head, body);
+    feed.appendChild(turnEl);
+    feed.scrollTop = feed.scrollHeight;
+
+    const record = { role, label, text, el: turnEl };
+    roomTurns.push(record);
+    updateVoiceButtons();
+    if (autoSpeak && voiceEnabled) enqueueSpeech(record);
+  }
+
+  // ---------- Elapsed Timer ----------
+  function startTimer() {
     const start = Date.now();
     $("run_progress_box").hidden = false;
     $("elapsed_tag").hidden = false;
     $("elapsed_tag").textContent = "0s";
     $("progress_elapsed").textContent = "0s";
-    $("progress_bar").style.width = "10%";
-    const steps = Array.from(document.querySelectorAll(".pipeline-step"));
-    steps.forEach((el, i) => {
-      el.classList.toggle("active", i === 0);
-      el.classList.remove("done");
-    });
-
+    $("progress_bar").style.width = "8%";
     runTimer = setInterval(() => {
       const sec = Math.floor((Date.now() - start) / 1000);
       $("elapsed_tag").textContent = `${sec}s`;
       $("progress_elapsed").textContent = `${sec}s`;
       if (sec === 14) $("cold_start_banner").hidden = false;
     }, 1000);
-
-    let idx = 0;
-    nodeTimer = setInterval(() => {
-      if (idx < NODE_ORDER.length - 1) {
-        steps[idx].classList.remove("active");
-        steps[idx].classList.add("done");
-        idx += 1;
-        steps[idx].classList.add("active");
-        const pct = Math.min(92, Math.round(((idx + 1) / NODE_ORDER.length) * 90));
-        $("progress_bar").style.width = `${pct}%`;
-        $("progress_label").textContent = `Running ${steps[idx].querySelector("strong").textContent}…`;
-      }
-    }, 6200);
   }
 
-  function finishPipelineProgress(ok) {
+  function stopTimer() {
     clearInterval(runTimer);
-    clearInterval(nodeTimer);
     runTimer = null;
-    nodeTimer = null;
     $("run_progress_box").hidden = true;
     if ($("service_pill").dataset.state === "online") $("cold_start_banner").hidden = true;
-    const steps = Array.from(document.querySelectorAll(".pipeline-step"));
-    if (ok) {
-      $("progress_bar").style.width = "100%";
-      steps.forEach((el) => {
-        el.classList.remove("active");
-        el.classList.add("done");
-      });
-    } else {
-      steps.forEach((el) => el.classList.remove("active"));
-    }
   }
 
-  // Logs
+  // ---------- Logs ----------
   function classifyLog(text) {
     const up = text.toUpperCase();
     if (up.includes("[ERROR]")) return "error";
@@ -183,7 +446,7 @@
     container.scrollTop = container.scrollHeight;
   }
 
-  // CEO Decision Parser (safe DOM)
+  // ---------- CEO Decision Renderer ----------
   function renderCeoDecision(ceoText, kpis) {
     const container = $("ceo_decision_display");
     container.replaceChildren();
@@ -276,7 +539,28 @@
     }
   }
 
-  function populateSession(problem, data) {
+  function applyPartialCard(roleKey, text) {
+    const map = {
+      research: "research_card_content",
+      finance: "finance_card_content",
+      marketing: "marketing_card_content",
+      challenge: "challenge_card_content",
+      credit_risk: "credit_risk_card_content",
+      compliance: "compliance_card_content",
+    };
+    if (map[roleKey]) $(map[roleKey]).textContent = text;
+    if (roleKey === "ceo") {
+      $("original_decision_ref").textContent = text;
+      $("dot_decision").hidden = false;
+    }
+    if (roleKey === "surprise") {
+      $("revised_decision_display").textContent = text;
+      $("dot_surprise").hidden = false;
+    }
+    $("badge_analysis").hidden = false;
+  }
+
+  function populateSession(problem, data, rebuildFeed = false) {
     currentBusinessProblem = problem;
     completedSession = data;
 
@@ -296,14 +580,37 @@
 
     $("badge_analysis").hidden = false;
     $("dot_decision").hidden = false;
+    $("dot_room").hidden = false;
 
     $("surprise_input").disabled = false;
     $("run_surprise_btn").disabled = false;
     document.querySelectorAll(".surprise-preset").forEach((b) => (b.disabled = false));
     $("surprise_hint").textContent = "Re-runs the adaptive CEO against the baseline strategy.";
+
+    if (rebuildFeed) {
+      stopVoice(true);
+      resetRoomSeats();
+      const ordered = [
+        ["research", "Research Agent", data.research],
+        ["finance", "Finance & Treasury", data.finance],
+        ["marketing", "Marketing & Sales", data.marketing],
+        ["challenge", "Conflict Reviewer", data.challenge],
+        ["credit_risk", "Credit Risk Agent", data.credit_risk],
+        ["compliance", "Compliance Agent", data.compliance],
+        ["ceo", "CEO Agent", data.ceo_decision],
+      ];
+      ordered.forEach(([role, label, text]) => {
+        if (!text) return;
+        markSeatDone(role);
+        appendRoomTurn({ role, label, text, autoSpeak: false });
+      });
+      if (data.revised_decision) {
+        appendRoomTurn({ role: "surprise", label: "Adaptive CEO", text: data.revised_decision, autoSpeak: false });
+      }
+    }
   }
 
-  // Local History (real runs only)
+  // ---------- History ----------
   function readHistory() {
     try {
       const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
@@ -351,14 +658,39 @@
       btn.addEventListener("click", () => {
         $("business_problem").value = item.problem;
         $("problem_chars").textContent = `${item.problem.length} chars`;
-        populateSession(item.problem, item.data);
-        navigateToPage("page3");
+        populateSession(item.problem, item.data, true);
+        navigateToPage("page_room");
       });
       list.appendChild(btn);
     });
   }
 
-  // Run Boardroom
+  // ---------- SSE Stream Helper ----------
+  async function consumeSse(response, onEvent) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split("\n\n");
+      buffer = parts.pop() || "";
+      for (const chunk of parts) {
+        let eventName = "message";
+        let dataLines = [];
+        for (const line of chunk.split("\n")) {
+          if (line.startsWith("event:")) eventName = line.slice(6).trim();
+          else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+        }
+        if (dataLines.length > 0) {
+          onEvent(eventName, JSON.parse(dataLines.join("\n")));
+        }
+      }
+    }
+  }
+
+  // ---------- Run Live Streaming Boardroom ----------
   async function runBoardroom() {
     const problem = $("business_problem").value.trim();
     if (!problem) {
@@ -368,41 +700,69 @@
       return;
     }
 
+    stopVoice(true);
+    resetRoomSeats();
     $("brief_error").hidden = true;
     $("run_swarm_btn").disabled = true;
     $("run_btn_label").textContent = "Running Boardroom…";
-    setStatusChip("running", "Running 7 agents…");
-    startPipelineProgress();
-    appendTraceLine(`[SYSTEM] Dispatching boardroom brief: ${problem.slice(0, 120)}${problem.length > 120 ? "…" : ""}`);
+    $("dot_room").hidden = false;
+    setStatusChip("running", "Streaming live…");
+    startTimer();
+    navigateToPage("page_room");
+
+    const firstSeat = document.querySelector('.seat-card[data-seat="research"]');
+    if (firstSeat) {
+      firstSeat.classList.add("working");
+      firstSeat.querySelector(".seat-state").textContent = "Thinking…";
+    }
+    appendTraceLine(`[SYSTEM] Convening live boardroom: ${problem.slice(0, 120)}${problem.length > 120 ? "…" : ""}`);
 
     try {
-      const response = await fetch("/api/run", {
+      const response = await fetch("/api/run-stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ business_problem: problem }),
-        signal: AbortSignal.timeout(180000),
+        signal: AbortSignal.timeout(210000),
       });
 
-      const ct = response.headers.get("content-type") || "";
-      const data = ct.includes("application/json") ? await response.json() : null;
-
-      if (!response.ok || data?.error) {
+      if (!response.ok || !(response.headers.get("content-type") || "").includes("text/event-stream")) {
+        const errData = await response.json().catch(() => null);
         const msg = response.status === 429
           ? "Rate limit reached (10 runs/min). Please wait a moment and retry."
-          : data?.error || `Server error (HTTP ${response.status}).`;
+          : errData?.error || `Server error (HTTP ${response.status}).`;
         throw new Error(msg);
       }
 
       setServiceState("online", "Server online");
-      populateSession(problem, data);
-      if (Array.isArray(data.trace)) data.trace.forEach(appendTraceLine);
-      saveRun(problem, data);
-      finishPipelineProgress(true);
+      let finalPayload = null;
+      let streamError = null;
+
+      await consumeSse(response, (eventName, payload) => {
+        if (eventName === "node") {
+          markSeatDone(payload.role);
+          applyPartialCard(payload.role, payload.text);
+          if (payload.role === "ceo") {
+            renderCeoDecision(payload.text, payload.kpis || []);
+          }
+          if (Array.isArray(payload.trace)) payload.trace.forEach(appendTraceLine);
+          appendRoomTurn({ role: payload.role, label: payload.label, text: payload.text, autoSpeak: true });
+        } else if (eventName === "complete") {
+          finalPayload = payload;
+        } else if (eventName === "error") {
+          streamError = payload.error || "The boardroom could not complete this run.";
+        }
+      });
+
+      if (streamError) throw new Error(streamError);
+      if (!finalPayload) throw new Error("Stream ended before the CEO directive completed.");
+
+      populateSession(problem, finalPayload, false);
+      saveRun(problem, finalPayload);
+      stopTimer();
       setStatusChip("done", "Decision issued");
       showToast("Boardroom complete — CEO directive issued.", "success");
-      navigateToPage("page3");
     } catch (err) {
-      finishPipelineProgress(false);
+      stopTimer();
       const msg = err?.name === "TimeoutError"
         ? "The boardroom run timed out waiting for the AI provider. Please retry."
         : err?.message || "Boardroom run failed.";
@@ -417,7 +777,7 @@
     }
   }
 
-  // Run Surprise
+  // ---------- Surprise Round ----------
   async function runSurprise() {
     const surprise = $("surprise_input").value.trim();
     if (!surprise) {
@@ -456,6 +816,9 @@
       if (Array.isArray(data.trace)) {
         data.trace.filter((t) => String(t).includes("[SURPRISE]")).forEach(appendTraceLine);
       }
+      if (data.revised_decision) {
+        appendRoomTurn({ role: "surprise", label: "Adaptive CEO", text: data.revised_decision, autoSpeak: true });
+      }
       saveRun(currentBusinessProblem, data);
       setStatusChip("done", "Strategy revised");
       showToast("Adaptive CEO directive issued.", "success");
@@ -470,7 +833,7 @@
     }
   }
 
-  // Export PDF
+  // ---------- PDF Export ----------
   function downloadReport() {
     if (!completedSession) {
       showToast("Run the boardroom before exporting a PDF.", "error");
@@ -496,10 +859,7 @@
     for (const [label, value] of sections) {
       if (!value) continue;
       for (const line of pdf.splitTextToSize(`${label}\n${value}`, 176)) {
-        if (y > 278) {
-          pdf.addPage();
-          y = 18;
-        }
+        if (y > 278) { pdf.addPage(); y = 18; }
         pdf.text(line, 16, y);
         y += 5.6;
       }
@@ -509,7 +869,7 @@
     showToast("Exported PDF report.", "success");
   }
 
-  // Wire events
+  // ---------- Event Wiring ----------
   document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll(".nav-link").forEach((btn) =>
       btn.addEventListener("click", () => navigateToPage(btn.dataset.page))
@@ -549,6 +909,33 @@
       $("business_problem").focus();
     });
 
+    // Voice controls
+    $("voice_toggle_btn").addEventListener("click", () => {
+      voiceEnabled = !voiceEnabled;
+      if (!voiceEnabled) {
+        stopVoice(true);
+        updateVoicePill("muted", "Voice muted");
+      } else {
+        updateVoicePill(elevenLabsHealthy ? "elevenlabs" : "browser", elevenLabsHealthy ? "ElevenLabs Ready" : "Browser TTS fallback");
+      }
+      updateVoiceButtons();
+    });
+
+    $("voice_replay_btn").addEventListener("click", () => {
+      if (roomTurns.length === 0) return;
+      stopVoice(true);
+      voiceEnabled = true;
+      roomTurns.forEach((turn) => enqueueSpeech(turn));
+      updateVoiceButtons();
+    });
+
+    $("voice_skip_btn").addEventListener("click", () => {
+      stopVoice(false);
+      drainSpeechQueue();
+    });
+
+    $("voice_stop_btn").addEventListener("click", () => stopVoice(true));
+
     $("run_swarm_btn").addEventListener("click", runBoardroom);
     $("retry_run_btn").addEventListener("click", runBoardroom);
     $("run_surprise_btn").addEventListener("click", runSurprise);
@@ -587,8 +974,14 @@
       showToast("History cleared.");
     });
 
+    // Warm up browser voices list
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.getVoices();
+    }
+
     renderHistory();
     renderLogs();
+    updateVoiceButtons();
     checkServiceHealth();
   });
 })();

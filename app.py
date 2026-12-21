@@ -1,9 +1,10 @@
 from collections import defaultdict, deque
+import json
 from threading import Lock
 import os
 import time
-from flask import Flask, request, jsonify, Response
-from agents.swarm import run_swarm
+from flask import Flask, request, jsonify, Response, stream_with_context
+from agents.swarm import run_swarm, stream_swarm
 from agents.gemini import GeminiUnavailable
 import requests
 
@@ -12,7 +13,7 @@ app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
 
 _rate_buckets = defaultdict(deque)
 _rate_lock = Lock()
-_RATE_LIMITS = {"/api/run": (10, 60.0), "/api/tts": (20, 60.0)}
+_RATE_LIMITS = {"/api/run": (10, 60.0), "/api/run-stream": (10, 60.0), "/api/tts": (30, 60.0)}
 
 
 @app.before_request
@@ -104,7 +105,7 @@ def tts():
     }
     payload = {
         "text": clean_text,
-        "model_id": os.getenv("ELEVENLABS_MODEL_ID", "eleven_multilingual_v2"),
+        "model_id": model_id,
         "voice_settings": {
             "stability": 0.5,
             "similarity_boost": 0.75
@@ -117,17 +118,124 @@ def tts():
         r = requests.post(url, json=payload, headers=headers, timeout=12)
         if r.status_code == 200:
             return Response(r.content, mimetype="audio/mpeg")
-        
-        # If primary returned 402/404, fallback to verified premade voice
+        if r.status_code in (401, 403):
+            app.logger.warning("ElevenLabs auth/tier error (HTTP %s); client should use browser TTS fallback.", r.status_code)
+            return jsonify({"error": "ElevenLabs unavailable on this key; using browser voice fallback.", "fallback": True}), 503
+
+        # If primary returned 400/402/404, fallback to verified premade voice
         if r.status_code in (400, 402, 404):
             url_fallback = f"https://api.elevenlabs.io/v1/text-to-speech/{fallback_voice}"
             r_fallback = requests.post(url_fallback, json=payload, headers=headers, timeout=12)
             if r_fallback.status_code == 200:
                 return Response(r_fallback.content, mimetype="audio/mpeg")
-        
-        return jsonify({"error": "Voice synthesis provider rejected the request."}), 502
+
+        return jsonify({"error": "Voice synthesis provider rejected the request.", "fallback": True}), 502
     except requests.RequestException:
-        return jsonify({"error": "Voice synthesis provider is unavailable."}), 502
+        return jsonify({"error": "Voice synthesis provider is unavailable.", "fallback": True}), 502
+
+
+_NODE_OUTPUT_MAP = {
+    "research_agent": ("research", "Research Agent", "research_output"),
+    "finance_agent": ("finance", "Finance & Treasury", "finance_output"),
+    "marketing_agent": ("marketing", "Marketing & Sales", "marketing_output"),
+    "challenge_node": ("challenge", "Conflict Reviewer", "challenge_log"),
+    "credit_risk_agent": ("credit_risk", "Credit Risk Agent", "credit_risk_output"),
+    "compliance_agent": ("compliance", "Compliance Agent", "compliance_output"),
+    "ceo_agent": ("ceo", "CEO Agent", "ceo_decision"),
+    "surprise_agent": ("surprise", "Adaptive CEO", "revised_decision"),
+}
+
+
+def _sse(event_name: str, data: dict) -> str:
+    return f"event: {event_name}\ndata: {json.dumps(data)}\n\n"
+
+
+@app.route("/api/run-stream", methods=["POST"])
+def run_stream():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "A JSON object is required."}), 400
+    business_problem = data.get("business_problem", "")
+    surprise = data.get("surprise", "")
+    if not isinstance(business_problem, str) or not isinstance(surprise, str):
+        return jsonify({"error": "Problem and surprise must be strings."}), 400
+    business_problem, surprise = business_problem.strip(), surprise.strip()
+    if not business_problem:
+        return jsonify({"error": "business_problem is required"}), 400
+
+    def generate():
+        merged = {
+            "trace": [],
+            "research": "",
+            "finance": "",
+            "marketing": "",
+            "credit_risk": "",
+            "compliance": "",
+            "operations": "",
+            "devils_advocate": "",
+            "challenge": "",
+            "ceo_decision": "",
+            "kpis": [],
+            "revised_decision": "",
+        }
+        yield _sse("start", {"hasSurprise": bool(surprise)})
+        try:
+            for node_name, update in stream_swarm(business_problem, surprise):
+                if not isinstance(update, dict):
+                    continue
+                trace_items = update.get("trace", []) or []
+                merged["trace"].extend(trace_items)
+                if "kpis" in update and update["kpis"]:
+                    merged["kpis"] = update["kpis"]
+
+                meta = _NODE_OUTPUT_MAP.get(node_name)
+                if meta:
+                    role_key, label, state_field = meta
+                    text = update.get(state_field, "") or ""
+                    if role_key == "research":
+                        merged["research"] = text
+                    elif role_key == "finance":
+                        merged["finance"] = text
+                    elif role_key == "marketing":
+                        merged["marketing"] = text
+                    elif role_key == "challenge":
+                        merged["challenge"] = text
+                    elif role_key == "credit_risk":
+                        merged["credit_risk"] = text
+                        merged["devils_advocate"] = text
+                    elif role_key == "compliance":
+                        merged["compliance"] = text
+                        merged["operations"] = text
+                    elif role_key == "ceo":
+                        merged["ceo_decision"] = text
+                    elif role_key == "surprise":
+                        merged["revised_decision"] = text
+
+                    yield _sse("node", {
+                        "node": node_name,
+                        "role": role_key,
+                        "label": label,
+                        "text": text,
+                        "trace": trace_items,
+                        "kpis": update.get("kpis", []) if role_key == "ceo" else [],
+                    })
+            yield _sse("complete", merged)
+        except GeminiUnavailable as error:
+            app.logger.warning("Streamed boardroom stopped at %s: %s", error.stage, error)
+            yield _sse("error", {"error": str(error), "stage": error.stage})
+        except Exception:
+            app.logger.error("Streamed boardroom failed outside Gemini.")
+            yield _sse("error", {"error": "The boardroom could not complete this run."})
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
+    )
 
 
 @app.route("/api/run", methods=["POST"])

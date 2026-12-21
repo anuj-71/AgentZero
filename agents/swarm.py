@@ -289,8 +289,8 @@ workflow.add_edge("surprise_agent", END)
 graph = workflow.compile()
 
 
-def run_swarm(business_problem: str, surprise: str = "") -> dict:
-    initial_state: SwarmState = {
+def _build_initial_state(business_problem: str, surprise: str = "") -> SwarmState:
+    return {
         "business_problem": business_problem,
         "research_output": "",
         "finance_output": "",
@@ -305,7 +305,18 @@ def run_swarm(business_problem: str, surprise: str = "") -> dict:
         "current_stage": "init",
         "trace": [],
     }
-    return graph.invoke(initial_state)
+
+
+def run_swarm(business_problem: str, surprise: str = "") -> dict:
+    return graph.invoke(_build_initial_state(business_problem, surprise))
+
+
+def stream_swarm(business_problem: str, surprise: str = ""):
+    """Yields (node_name, state_update) as each LangGraph agent completes."""
+    initial_state = _build_initial_state(business_problem, surprise)
+    for event in graph.stream(initial_state, stream_mode="updates"):
+        for node_name, update in event.items():
+            yield node_name, update
 
 
 if __name__ == "__main__":
