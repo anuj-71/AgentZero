@@ -37,7 +37,7 @@ def enforce_rate_limit():
 
 @app.get("/health")
 def health():
-    return jsonify(status="ok")
+    return jsonify(status="ok", voiceConfigured=bool(os.getenv("ELEVENLABS_API_KEY", "").strip()))
 
 VOICE_CONFIG = {
     "nexus": {"primary": os.getenv("RESEARCH_VOICE_ID", "Xb7hH8MSUJpSbSDYk0k2"), "fallback": "Xb7hH8MSUJpSbSDYk0k2"},
@@ -86,8 +86,8 @@ def tts():
     eleven_key = os.getenv("ELEVENLABS_API_KEY", "")
     if not text:
         return jsonify({"error": "Text is required."}), 400
-    if not eleven_key:
-        return jsonify({"error": "Voice synthesis is unavailable."}), 503
+    if not eleven_key and not os.getenv("VOICESTUDIO_API_URL", "").strip():
+        return jsonify({"error": "Voice synthesis is unavailable.", "fallback": True}), 503
 
     cfg = VOICE_CONFIG.get(agent, {"primary": os.getenv("CEO_VOICE_ID", "JBFqnCBsd6RMkjVDRZzb"), "fallback": "JBFqnCBsd6RMkjVDRZzb"})
     primary_voice = cfg["primary"]
@@ -112,26 +112,43 @@ def tts():
         }
     }
 
-    # Attempt primary voice first
-    try:
-        url = f"https://api.elevenlabs.io/v1/text-to-speech/{primary_voice}"
-        r = requests.post(url, json=payload, headers=headers, timeout=12)
-        if r.status_code == 200:
-            return Response(r.content, mimetype="audio/mpeg")
-        if r.status_code in (401, 403):
-            app.logger.warning("ElevenLabs auth/tier error (HTTP %s); client should use browser TTS fallback.", r.status_code)
-            return jsonify({"error": "ElevenLabs unavailable on this key; using browser voice fallback.", "fallback": True}), 503
+    # Attempt ElevenLabs first (primary official API)
+    if eleven_key:
+        try:
+            url = f"https://api.elevenlabs.io/v1/text-to-speech/{primary_voice}"
+            r = requests.post(url, json=payload, headers=headers, timeout=12)
+            if r.status_code == 200:
+                return Response(r.content, mimetype="audio/mpeg", headers={"X-TTS-Provider": "elevenlabs"})
+            if r.status_code in (401, 403):
+                app.logger.warning("ElevenLabs auth/tier error (HTTP %s); trying fallback provider.", r.status_code)
+            elif r.status_code in (400, 402, 404):
+                url_fallback = f"https://api.elevenlabs.io/v1/text-to-speech/{fallback_voice}"
+                r_fallback = requests.post(url_fallback, json=payload, headers=headers, timeout=12)
+                if r_fallback.status_code == 200:
+                    return Response(r_fallback.content, mimetype="audio/mpeg", headers={"X-TTS-Provider": "elevenlabs"})
+        except requests.RequestException:
+            app.logger.warning("ElevenLabs unreachable; trying fallback provider.")
 
-        # If primary returned 400/402/404, fallback to verified premade voice
-        if r.status_code in (400, 402, 404):
-            url_fallback = f"https://api.elevenlabs.io/v1/text-to-speech/{fallback_voice}"
-            r_fallback = requests.post(url_fallback, json=payload, headers=headers, timeout=12)
-            if r_fallback.status_code == 200:
-                return Response(r_fallback.content, mimetype="audio/mpeg")
+    # Optional self-hosted debpalash/VoiceStudio HTTP endpoint (not bundled on Render Free 512MB)
+    voicestudio_url = os.getenv("VOICESTUDIO_API_URL", "").strip().rstrip("/")
+    if voicestudio_url:
+        try:
+            vs_headers = {"Content-Type": "application/json"}
+            vs_key = os.getenv("VOICESTUDIO_API_KEY", "").strip()
+            if vs_key:
+                vs_headers["Authorization"] = f"Bearer {vs_key}"
+            vr = requests.post(
+                f"{voicestudio_url}/v1/audio/speech",
+                headers=vs_headers,
+                json={"input": clean_text, "voice": agent, "model": os.getenv("VOICESTUDIO_MODEL", "default")},
+                timeout=15,
+            )
+            if vr.status_code == 200 and vr.headers.get("content-type", "").startswith("audio"):
+                return Response(vr.content, mimetype=vr.headers.get("content-type", "audio/mpeg"), headers={"X-TTS-Provider": "voicestudio"})
+        except requests.RequestException:
+            app.logger.warning("VoiceStudio endpoint unreachable; client should use browser TTS fallback.")
 
-        return jsonify({"error": "Voice synthesis provider rejected the request.", "fallback": True}), 502
-    except requests.RequestException:
-        return jsonify({"error": "Voice synthesis provider is unavailable.", "fallback": True}), 502
+    return jsonify({"error": "External voice providers unavailable; using browser voice fallback.", "fallback": True}), 503
 
 
 _NODE_OUTPUT_MAP = {
@@ -144,6 +161,52 @@ _NODE_OUTPUT_MAP = {
     "ceo_agent": ("ceo", "CEO Agent", "ceo_decision"),
     "surprise_agent": ("surprise", "Adaptive CEO", "revised_decision"),
 }
+
+
+def _trim_word_boundary(text: str, limit: int = 240) -> str:
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit(" ", 1)[0].rstrip(" ,;:-")
+    return f"{cut}…"
+
+
+def _concise_brief(text: str, role_key: str) -> str:
+    """Extract a crisp, to-the-point spoken line strictly from the real agent output."""
+    import re
+    cleaned = re.sub(r"\s+", " ", re.sub(r"[\*\#`\|\-]+", " ", str(text or ""))).strip()
+    if not cleaned:
+        return ""
+    # Prefer the headline DECISION / VERDICT / RECOMMENDATION sentence when present
+    if role_key == "ceo":
+        m = re.search(r"DECISION:\s*(.+?)(?=\s+(?:EVIDENCE USED|REJECTED ALTERNATIVE|KEY RISKS|IMPLEMENTATION|KPIs):|$)", cleaned, re.IGNORECASE)
+        if m:
+            return _trim_word_boundary(m.group(1), 260)
+    if role_key == "surprise":
+        m = re.search(r"REVISED DECISION:\s*(.+?)(?=\s+(?:UPDATED KPIs|WHAT CHANGED|WHAT STAYS):|$)", cleaned, re.IGNORECASE)
+        if m:
+            return _trim_word_boundary(m.group(1), 260)
+    verdict = re.search(r"((?:APPROVE|DO NOT APPROVE|COMPLIANT|NON-COMPLIANT|RECOMMEND|DO NOT RECOMMEND|GO|NO-GO)\b.+?)(?=(?:\.(?:\s|$))|$)", cleaned, re.IGNORECASE)
+    if verdict and len(verdict.group(1).strip()) >= 35:
+        line = verdict.group(1).strip()
+        if not line.endswith("."):
+            line += "."
+        return _trim_word_boundary(line, 250)
+    # Otherwise drop memo headers and take first 1-2 sentences (avoid splitting decimals like 19.0)
+    body = re.sub(r"^(?:To|From|Date|Subject):[^\n]*?(?=(?:\s+(?:Based on|I have|Evaluat|Market|Constraint|Estimated|Strategy|\d+\.))|$)", "", cleaned, flags=re.IGNORECASE).strip()
+    candidate = body if len(body) >= 40 else cleaned
+    sentences = re.split(r"(?<!\d)(?<=[.!?])\s+(?=[A-Z])", candidate)
+    out = ""
+    for s in sentences:
+        if not s.strip():
+            continue
+        if len(out) + len(s) <= 240:
+            out = (out + " " + s.strip()).strip()
+        elif not out:
+            return _trim_word_boundary(s, 240)
+        else:
+            break
+    return _trim_word_boundary(out or candidate, 240)
 
 
 def _sse(event_name: str, data: dict) -> str:
@@ -215,6 +278,7 @@ def run_stream():
                         "node": node_name,
                         "role": role_key,
                         "label": label,
+                        "summary": _concise_brief(text, role_key),
                         "text": text,
                         "trace": trace_items,
                         "kpis": update.get("kpis", []) if role_key == "ceo" else [],

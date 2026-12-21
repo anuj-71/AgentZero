@@ -6,7 +6,7 @@
     page_room: "Live Voice Boardroom",
     page2: "Specialist Agent Analysis",
     page3: "CEO Executive Directive",
-    page4: "Surprise Round — Stress Test",
+    page4: "Surprise Round: Stress Test",
     page5: "Execution Trace Log",
   };
   const NODE_ORDER = ["research", "finance", "marketing", "challenge", "credit_risk", "compliance", "ceo"];
@@ -42,7 +42,8 @@
 
   // Voice Engine State (ElevenLabs -> automatic Browser SpeechSynthesis fallback)
   let voiceEnabled = true;
-  let elevenLabsHealthy = true;
+  let speechSpeed = 1.0;
+  let externalTtsHealthy = true;
   let speechQueue = [];
   let isSpeaking = false;
   let activeAudio = null;
@@ -77,6 +78,8 @@
       const res = await fetch("/health", { cache: "no-store", signal: AbortSignal.timeout(15000) });
       clearTimeout(slowTimer);
       if (res.ok) {
+        const health = await res.json().catch(() => ({}));
+        elevenLabsHealthy = health.voiceConfigured === true;
         setServiceState("online", "Server online");
         return;
       }
@@ -142,13 +145,18 @@
   function clearSpeakingHighlight() {
     if (activeTurnEl) activeTurnEl.classList.remove("speaking");
     if (activeSeatKey) {
-      const seat = document.querySelector(`.seat-card[data-seat="${activeSeatKey}"]`);
+      const seat = document.querySelector(`.table-seat[data-seat="${activeSeatKey}"]`);
       if (seat) {
         seat.classList.remove("speaking");
         if (completedNodeSet.has(activeSeatKey)) {
           seat.classList.add("done");
           seat.querySelector(".seat-state").textContent = "Done";
         }
+      }
+      const link = document.querySelector(`.arena-links line[data-link="${activeSeatKey}"]`);
+      if (link) {
+        link.classList.remove("active");
+        if (completedNodeSet.has(activeSeatKey)) link.classList.add("done");
       }
     }
     activeTurnEl = null;
@@ -185,7 +193,7 @@
       const utter = new SpeechSynthesisUtterance(text);
       const profile = BROWSER_VOICE_PROFILE[role] || { pitch: 1.0, rate: 1.0 };
       utter.pitch = profile.pitch;
-      utter.rate = profile.rate;
+      utter.rate = Math.min(2.0, profile.rate * speechSpeed);
       const voices = window.speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang));
       if (voices.length > 0) {
         const idx = Math.max(0, NODE_ORDER.indexOf(role)) % voices.length;
@@ -205,7 +213,7 @@
     const snippet = summarizeForSpeech(text);
     if (!snippet) return;
 
-    if (elevenLabsHealthy) {
+    if (externalTtsHealthy) {
       try {
         const res = await fetch("/api/tts", {
           method: "POST",
@@ -214,11 +222,13 @@
           signal: AbortSignal.timeout(15000),
         });
         if (res.ok && (res.headers.get("content-type") || "").includes("audio")) {
+          const provider = res.headers.get("X-TTS-Provider") || "elevenlabs";
+          updateVoicePill(provider, provider === "voicestudio" ? "VoiceStudio Audio" : "ElevenLabs Audio");
           const blob = await res.blob();
           const url = URL.createObjectURL(blob);
-          updateVoicePill("elevenlabs", "ElevenLabs Audio");
           await new Promise((resolve) => {
             const audio = new Audio(url);
+            audio.playbackRate = speechSpeed;
             activeAudio = audio;
             audio.onended = () => { URL.revokeObjectURL(url); activeAudio = null; resolve(); };
             audio.onerror = () => { URL.revokeObjectURL(url); activeAudio = null; resolve(); };
@@ -230,10 +240,9 @@
           });
           return;
         }
-        // Disable ElevenLabs for the rest of this session on auth/quota rejection so we don't spam 502/503s
-        elevenLabsHealthy = false;
+        externalTtsHealthy = false;
       } catch {
-        elevenLabsHealthy = false;
+        externalTtsHealthy = false;
       }
     }
 
@@ -255,22 +264,28 @@
       const next = speechQueue.shift();
       clearSpeakingHighlight();
       activeSeatKey = next.role === "surprise" ? "ceo" : next.role;
-      const seat = document.querySelector(`.seat-card[data-seat="${activeSeatKey}"]`);
+      const seat = document.querySelector(`.table-seat[data-seat="${activeSeatKey}"]`);
       if (seat) {
         seat.classList.remove("working");
         seat.classList.add("speaking");
         seat.querySelector(".seat-state").textContent = "Speaking";
       }
+      const link = document.querySelector(`.arena-links line[data-link="${activeSeatKey}"]`);
+      if (link) link.classList.add("active");
+      $("caption_speaker").textContent = `${next.label} · speaking`;
+      $("caption_text").textContent = next.summary || summarizeForSpeech(next.text);
+      $("room_table_speaker").textContent = `${next.label} speaking`;
       if (next.el) {
         activeTurnEl = next.el;
         next.el.classList.add("speaking");
         next.el.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
       updateVoiceButtons();
-      await speakText(next.text, next.role);
+      await speakText(next.summary || next.text, next.role);
     }
     clearSpeakingHighlight();
     isSpeaking = false;
+    $("room_table_speaker").textContent = completedNodeSet.size >= 7 ? "Decision issued" : "Waiting for next turn";
     updateVoiceButtons();
   }
 
@@ -278,12 +293,18 @@
   function resetRoomSeats() {
     completedNodeSet.clear();
     roomTurns = [];
-    document.querySelectorAll(".seat-card").forEach((s) => {
+    document.querySelectorAll(".table-seat").forEach((s) => {
       s.classList.remove("working", "done", "speaking");
       s.querySelector(".seat-state").textContent = "Waiting";
     });
+    document.querySelectorAll(".arena-links line").forEach((l) => l.classList.remove("active", "done"));
     document.querySelectorAll(".pipeline-step").forEach((el) => el.classList.remove("active", "done"));
-    $("room_progress_count").textContent = "0 / 7 agents complete";
+    $("room_stage_kicker").textContent = "LIVE SESSION";
+    $("room_progress_count").textContent = "0 / 7 complete";
+    $("room_table_speaker").textContent = "Research starting…";
+    $("caption_speaker").textContent = "Boardroom convened";
+    $("caption_text").textContent = "Waiting for the first agent to report around the table…";
+    $("transcript_turn_count").textContent = "0 turns";
     const feed = $("room_feed");
     feed.replaceChildren();
     updateVoiceButtons();
@@ -292,11 +313,16 @@
   function markSeatDone(roleKey) {
     const key = roleKey === "surprise" ? "ceo" : roleKey;
     completedNodeSet.add(key);
-    const seat = document.querySelector(`.seat-card[data-seat="${key}"]`);
+    const seat = document.querySelector(`.table-seat[data-seat="${key}"]`);
     if (seat) {
       seat.classList.remove("working");
       seat.classList.add("done");
       if (!seat.classList.contains("speaking")) seat.querySelector(".seat-state").textContent = "Done";
+    }
+    const link = document.querySelector(`.arena-links line[data-link="${key}"]`);
+    if (link) {
+      link.classList.remove("active");
+      link.classList.add("done");
     }
     const pipe = document.querySelector(`.pipeline-step[data-node="${key}"]`);
     if (pipe) {
@@ -304,28 +330,33 @@
       pipe.classList.add("done");
     }
     const count = NODE_ORDER.filter((k) => completedNodeSet.has(k)).length;
-    $("room_progress_count").textContent = `${count} / 7 agents complete`;
+    $("room_progress_count").textContent = `${count} / 7 complete`;
+    $("room_stage_kicker").textContent = count >= 7 ? "COMPLETE" : "DELIBERATING";
     $("progress_bar").style.width = `${Math.max(10, Math.round((count / 7) * 100))}%`;
     const nextKey = NODE_ORDER.find((k) => !completedNodeSet.has(k));
     if (nextKey) {
-      const nextSeat = document.querySelector(`.seat-card[data-seat="${nextKey}"]`);
+      const nextSeat = document.querySelector(`.table-seat[data-seat="${nextKey}"]`);
       if (nextSeat && !nextSeat.classList.contains("working")) {
         nextSeat.classList.add("working");
-        nextSeat.querySelector(".seat-state").textContent = "Thinking…";
+        nextSeat.querySelector(".seat-state").textContent = "Thinking";
       }
+      const nextLink = document.querySelector(`.arena-links line[data-link="${nextKey}"]`);
+      if (nextLink) nextLink.classList.add("active");
       const nextPipe = document.querySelector(`.pipeline-step[data-node="${nextKey}"]`);
       if (nextPipe) nextPipe.classList.add("active");
       $("progress_label").textContent = `Running ${nextPipe?.querySelector("strong")?.textContent || nextKey}…`;
     }
   }
 
-  function appendRoomTurn({ role, label, text, autoSpeak = true }) {
+  function appendRoomTurn({ role, label, summary, text, autoSpeak = true }) {
     const feed = $("room_feed");
     const empty = feed.querySelector(".log-empty");
     if (empty) empty.remove();
 
+    const brief = summary || summarizeForSpeech(text);
     const turnEl = document.createElement("article");
     turnEl.className = "feed-turn";
+    turnEl.dataset.role = role;
 
     const head = document.createElement("div");
     head.className = "feed-turn-head";
@@ -344,30 +375,44 @@
     const listen = document.createElement("button");
     listen.type = "button";
     listen.className = "icon-copy-btn";
-    listen.textContent = "Listen";
+    listen.textContent = "Speak";
     listen.addEventListener("click", () => {
       stopVoice(true);
-      const wasMuted = !voiceEnabled;
-      if (wasMuted) {
+      if (!voiceEnabled) {
         voiceEnabled = true;
         updateVoiceButtons();
       }
-      enqueueSpeech({ role, label, text, el: turnEl });
+      enqueueSpeech({ role, label, summary: brief, text, el: turnEl });
     });
     meta.append(ts, listen);
-
     head.append(speaker, meta);
 
+    // Concise to-the-point spoken line shown first
+    const briefEl = document.createElement("p");
+    briefEl.className = "feed-turn-summary";
+    briefEl.textContent = brief;
+
+    // Expandable FULL verbatim report right underneath
+    const details = document.createElement("details");
+    details.className = "feed-details";
+    const sum = document.createElement("summary");
+    sum.textContent = "View full report";
     const body = document.createElement("div");
     body.className = "feed-turn-body";
     body.textContent = text;
+    details.append(sum, body);
 
-    turnEl.append(head, body);
+    turnEl.append(head, briefEl, details);
     feed.appendChild(turnEl);
     feed.scrollTop = feed.scrollHeight;
 
-    const record = { role, label, text, el: turnEl };
+    const record = { role, label, summary: brief, text, el: turnEl };
     roomTurns.push(record);
+    $("transcript_turn_count").textContent = `${roomTurns.length} turn${roomTurns.length === 1 ? "" : "s"}`;
+    if (!isSpeaking) {
+      $("caption_speaker").textContent = label;
+      $("caption_text").textContent = brief;
+    }
     updateVoiceButtons();
     if (autoSpeak && voiceEnabled) enqueueSpeech(record);
   }
@@ -710,11 +755,13 @@
     startTimer();
     navigateToPage("page_room");
 
-    const firstSeat = document.querySelector('.seat-card[data-seat="research"]');
+    const firstSeat = document.querySelector('.table-seat[data-seat="research"]');
     if (firstSeat) {
       firstSeat.classList.add("working");
-      firstSeat.querySelector(".seat-state").textContent = "Thinking…";
+      firstSeat.querySelector(".seat-state").textContent = "Thinking";
     }
+    const firstLink = document.querySelector('.arena-links line[data-link="research"]');
+    if (firstLink) firstLink.classList.add("active");
     appendTraceLine(`[SYSTEM] Convening live boardroom: ${problem.slice(0, 120)}${problem.length > 120 ? "…" : ""}`);
 
     try {
@@ -745,7 +792,7 @@
             renderCeoDecision(payload.text, payload.kpis || []);
           }
           if (Array.isArray(payload.trace)) payload.trace.forEach(appendTraceLine);
-          appendRoomTurn({ role: payload.role, label: payload.label, text: payload.text, autoSpeak: true });
+          appendRoomTurn({ role: payload.role, label: payload.label, summary: payload.summary, text: payload.text, autoSpeak: true });
         } else if (eventName === "complete") {
           finalPayload = payload;
         } else if (eventName === "error") {
@@ -760,7 +807,7 @@
       saveRun(problem, finalPayload);
       stopTimer();
       setStatusChip("done", "Decision issued");
-      showToast("Boardroom complete — CEO directive issued.", "success");
+      showToast("Boardroom complete: CEO directive issued.", "success");
     } catch (err) {
       stopTimer();
       const msg = err?.name === "TimeoutError"
@@ -916,9 +963,29 @@
         stopVoice(true);
         updateVoicePill("muted", "Voice muted");
       } else {
-        updateVoicePill(elevenLabsHealthy ? "elevenlabs" : "browser", elevenLabsHealthy ? "ElevenLabs Ready" : "Browser TTS fallback");
+        updateVoicePill(externalTtsHealthy ? "elevenlabs" : "browser", externalTtsHealthy ? "Voice Ready" : "Browser TTS fallback");
       }
       updateVoiceButtons();
+    });
+
+    $("voice_speed_btn").addEventListener("click", () => {
+      speechSpeed = speechSpeed === 1.0 ? 1.5 : speechSpeed === 1.5 ? 2.0 : 1.0;
+      $("voice_speed_btn").textContent = `${speechSpeed}×`;
+      if (activeAudio) activeAudio.playbackRate = speechSpeed;
+    });
+
+    document.querySelectorAll(".table-seat").forEach((seat) => {
+      seat.addEventListener("click", () => {
+        const key = seat.dataset.seat;
+        const turn = roomTurns.find((t) => t.role === key);
+        if (!turn) return;
+        const details = turn.el.querySelector("details");
+        if (details) details.open = true;
+        turn.el.scrollIntoView({ behavior: "smooth", block: "center" });
+        stopVoice(true);
+        if (!voiceEnabled) voiceEnabled = true;
+        enqueueSpeech(turn);
+      });
     });
 
     $("voice_replay_btn").addEventListener("click", () => {
@@ -939,7 +1006,6 @@
     $("run_swarm_btn").addEventListener("click", runBoardroom);
     $("retry_run_btn").addEventListener("click", runBoardroom);
     $("run_surprise_btn").addEventListener("click", runSurprise);
-    $("export_pdf_top").addEventListener("click", downloadReport);
     $("export_pdf_btn").addEventListener("click", downloadReport);
 
     $("copy_decision_btn").addEventListener("click", async () => {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AgentZero — Autonomous Strategy Boardroom</title>
+  <title>AgentZero: Autonomous Strategy Boardroom</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Crect x='8' y='8' width='6' height='6' rx='1' fill='%23fff'/%3E%3Crect x='18' y='8' width='6' height='6' rx='1' fill='%23fff'/%3E%3Crect x='18' y='18' width='6' height='6' rx='1' fill='%23fff'/%3E%3Cpath d='M11 14v4a3 3 0 0 0 3 3h4' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E" />
   <meta name="description" content="LangGraph multi-agent executive boardroom covering research, finance, marketing, conflict review, credit risk, compliance, and adaptive CEO synthesis." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -100,10 +100,6 @@
             <span id="status_text">Ready</span>
             <span class="elapsed-tag" id="elapsed_tag" hidden>0s</span>
           </span>
-          <button type="button" class="btn btn-secondary btn-sm" id="export_pdf_top">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span>Export PDF</span>
-          </button>
         </div>
       </header>
 
@@ -231,40 +227,104 @@
           </div>
         </section>
 
-        <!-- PAGE: LIVE VOICE BOARDROOM -->
+        <!-- PAGE: LIVE ROUND-TABLE CONFERENCE ROOM -->
         <section class="page-section" id="page_room">
           <div class="page-head page-head-row">
             <div>
-              <p class="eyebrow">Real-Time Streaming &amp; Voice</p>
-              <h2>Live Boardroom</h2>
-              <p class="page-desc">Each agent streams its real analysis live as it finishes, with ElevenLabs voice synthesis and automatic browser TTS fallback.</p>
+              <p class="eyebrow">Live Round-Table Session</p>
+              <h2>Executive Conference Room</h2>
+              <p class="page-desc">Agents speak their concise key takeaway live around the table. Open any turn in the transcript to read the full report.</p>
             </div>
             <div class="voice-controls">
               <span class="voice-engine-pill" id="voice_engine_pill" data-engine="elevenlabs">Voice: Ready</span>
               <button type="button" class="btn btn-secondary btn-sm" id="voice_toggle_btn" aria-pressed="true">Voice On</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="voice_replay_btn" disabled>Replay All</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="voice_speed_btn" title="Speech speed">1×</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="voice_replay_btn" disabled>Replay</button>
               <button type="button" class="btn btn-ghost btn-sm" id="voice_skip_btn" disabled>Skip</button>
               <button type="button" class="btn btn-ghost btn-sm" id="voice_stop_btn" disabled>Stop</button>
             </div>
           </div>
 
-          <div class="room-seats" id="room_seats" aria-label="Boardroom seats">
-            <div class="seat-card" data-seat="research"><div class="seat-top"><span class="role-dot dot-emerald"></span><span class="seat-state">Idle</span></div><strong>Research</strong><span class="seat-role">Market &amp; risks</span><span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span></div>
-            <div class="seat-card" data-seat="finance"><div class="seat-top"><span class="role-dot dot-blue"></span><span class="seat-state">Idle</span></div><strong>Finance</strong><span class="seat-role">Unit economics</span><span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span></div>
-            <div class="seat-card" data-seat="marketing"><div class="seat-top"><span class="role-dot dot-violet"></span><span class="seat-state">Idle</span></div><strong>Marketing</strong><span class="seat-role">Growth &amp; positioning</span><span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span></div>
-            <div class="seat-card" data-seat="challenge"><div class="seat-top"><span class="role-dot dot-rose"></span><span class="seat-state">Idle</span></div><strong>Conflict</strong><span class="seat-role">Tension review</span><span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span></div>
-            <div class="seat-card" data-seat="credit_risk"><div class="seat-top"><span class="role-dot dot-amber"></span><span class="seat-state">Idle</span></div><strong>Credit Risk</strong><span class="seat-role">Default stress test</span><span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span></div>
-            <div class="seat-card" data-seat="compliance"><div class="seat-top"><span class="role-dot dot-cyan"></span><span class="seat-state">Idle</span></div><strong>Compliance</strong><span class="seat-role">RBI guardrails</span><span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span></div>
-            <div class="seat-card" data-seat="ceo"><div class="seat-top"><span class="role-dot dot-indigo"></span><span class="seat-state">Idle</span></div><strong>CEO</strong><span class="seat-role">Final directive</span><span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span></div>
-          </div>
+          <div class="conference-layout">
+            <!-- Left: Round-Table Visual Arena -->
+            <div class="panel roundtable-arena">
+              <div class="arena-grid-bg" aria-hidden="true"></div>
+              <svg class="arena-links" id="arena_links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <line data-link="ceo" x1="50" y1="16" x2="50" y2="50" />
+                <line data-link="research" x1="17" y1="29" x2="50" y2="50" />
+                <line data-link="finance" x1="83" y1="29" x2="50" y2="50" />
+                <line data-link="marketing" x1="14" y1="62" x2="50" y2="50" />
+                <line data-link="challenge" x1="86" y1="62" x2="50" y2="50" />
+                <line data-link="credit_risk" x1="30" y1="84" x2="50" y2="50" />
+                <line data-link="compliance" x1="70" y1="84" x2="50" y2="50" />
+              </svg>
 
-          <div class="panel room-feed-panel">
-            <div class="dept-header">
-              <span class="dept-title">Live Discussion Transcript</span>
-              <span class="mono-dim" id="room_progress_count">0 / 7 agents complete</span>
+              <!-- Center Oval Conference Table -->
+              <div class="oval-table">
+                <span class="table-kicker" id="room_stage_kicker">STAND BY</span>
+                <strong class="table-status" id="room_progress_count">0 / 7 complete</strong>
+                <span class="table-sub" id="room_table_speaker">Convene a brief to start</span>
+              </div>
+
+              <!-- Radial Seats -->
+              <button type="button" class="table-seat pos-ceo" data-seat="ceo">
+                <span class="seat-avatar dot-bg-indigo">CEO</span>
+                <span class="seat-meta"><strong>CEO</strong><small class="seat-state">Idle</small></span>
+                <span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span>
+              </button>
+
+              <button type="button" class="table-seat pos-research" data-seat="research">
+                <span class="seat-avatar dot-bg-emerald">RS</span>
+                <span class="seat-meta"><strong>Research</strong><small class="seat-state">Idle</small></span>
+                <span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span>
+              </button>
+
+              <button type="button" class="table-seat pos-finance" data-seat="finance">
+                <span class="seat-avatar dot-bg-blue">FN</span>
+                <span class="seat-meta"><strong>Finance</strong><small class="seat-state">Idle</small></span>
+                <span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span>
+              </button>
+
+              <button type="button" class="table-seat pos-marketing" data-seat="marketing">
+                <span class="seat-avatar dot-bg-violet">MK</span>
+                <span class="seat-meta"><strong>Marketing</strong><small class="seat-state">Idle</small></span>
+                <span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span>
+              </button>
+
+              <button type="button" class="table-seat pos-challenge" data-seat="challenge">
+                <span class="seat-avatar dot-bg-rose">CF</span>
+                <span class="seat-meta"><strong>Conflict</strong><small class="seat-state">Idle</small></span>
+                <span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span>
+              </button>
+
+              <button type="button" class="table-seat pos-credit_risk" data-seat="credit_risk">
+                <span class="seat-avatar dot-bg-amber">CR</span>
+                <span class="seat-meta"><strong>Credit Risk</strong><small class="seat-state">Idle</small></span>
+                <span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span>
+              </button>
+
+              <button type="button" class="table-seat pos-compliance" data-seat="compliance">
+                <span class="seat-avatar dot-bg-cyan">CP</span>
+                <span class="seat-meta"><strong>Compliance</strong><small class="seat-state">Idle</small></span>
+                <span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span>
+              </button>
+
+              <!-- To-the-point live spoken caption -->
+              <div class="live-caption-bar" id="live_caption_bar">
+                <span class="caption-speaker" id="caption_speaker">Boardroom ready</span>
+                <p class="caption-text" id="caption_text">Each agent delivers a brief spoken takeaway here while the full report streams into the transcript.</p>
+              </div>
             </div>
-            <div class="room-feed" id="room_feed">
-              <div class="log-empty">Start a brief from the Brief tab to watch each agent report live and hear the discussion.</div>
+
+            <!-- Right: Full Discussion Transcript -->
+            <div class="panel room-feed-panel">
+              <div class="dept-header">
+                <span class="dept-title">Full Transcript</span>
+                <span class="mono-dim" id="transcript_turn_count">0 turns</span>
+              </div>
+              <div class="room-feed" id="room_feed">
+                <div class="log-empty">Start a brief to watch the live round-table discussion and inspect full agent details here.</div>
+              </div>
             </div>
           </div>
         </section>
