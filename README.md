@@ -27,4 +27,6 @@ The local port mapping is for manual review. On a hosting service, pass the same
 
 Use Python 3.12. Install with pip install -r requirements.txt. Use waitress-serve --listen=0.0.0.0:$PORT app:app as the start command on a shell-based host. Set APP_ENV=production and supply GEMINI_API_KEY, GEMINI_MODEL and DEPLOY_ACCESS_PASSWORD as runtime secrets. Health path: /health.
 
+A live boardroom runs several Gemini calls in one HTTP request. Use a long-running web service and a proxy that can allow requests of several minutes. Avoid functions with fixed short request limits.
+
 See [TESTCASES.md](TESTCASES.md) for the original scenario and evaluation documentation.

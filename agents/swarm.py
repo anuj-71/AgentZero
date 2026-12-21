@@ -2,11 +2,14 @@ import os
 import re
 import sys
 import operator
-import warnings
 from typing import TypedDict, Annotated
 from dotenv import load_dotenv
-from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.graph import StateGraph, START, END
+
+if __package__:
+    from .gemini import generate_text
+else:
+    from gemini import generate_text
 
 if sys.platform == "win32":
     try:
@@ -15,32 +18,7 @@ if sys.platform == "win32":
     except Exception:
         pass
 
-warnings.filterwarnings("ignore", category=UserWarning, module="langchain_google_genai")
-
 load_dotenv()
-
-model_name = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
-
-
-def _get_api_keys() -> list[str]:
-    raw_keys = [
-        os.getenv("GEMINI_API_KEY"),
-        os.getenv("GOOGLE_API_KEY"),
-        os.getenv("Bckp1_API"),
-        os.getenv("GEMINI_BACKUP_KEY_1"),
-        os.getenv("Bckp2_API"),
-        os.getenv("GEMINI_BACKUP_KEY_2"),
-    ]
-    keys: list[str] = []
-    seen = set()
-    for k in raw_keys:
-        if k and k.strip() and not k.strip().startswith("your_") and k.strip() not in seen:
-            seen.add(k.strip())
-            keys.append(k.strip())
-    return keys
-
-
-_CURRENT_KEY_INDEX = 0
 
 DOMAIN_CONTEXT = (
     "You are operating in a financial lending domain. All decisions must include specific numbers: "
@@ -79,43 +57,8 @@ def _clean(text: str) -> str:
 
 
 def _call_llm(system_prompt: str, user_content: str, agent_name: str = "Agent") -> str:
-    global _CURRENT_KEY_INDEX
-    keys = _get_api_keys()
-    if not keys:
-        raise RuntimeError("No Gemini API key is configured.")
-
-    messages = [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": user_content},
-    ]
-
-    for attempt in range(len(keys)):
-        idx = (_CURRENT_KEY_INDEX + attempt) % len(keys)
-        active_key = keys[idx]
-        try:
-            active_llm = ChatGoogleGenerativeAI(model=model_name, api_key=active_key, timeout=20, max_retries=0)
-            response = active_llm.invoke(messages)
-            _CURRENT_KEY_INDEX = idx
-            content = response.content
-            if isinstance(content, str):
-                raw_text = content.strip()
-            elif isinstance(content, list):
-                parts = []
-                for part in content:
-                    if isinstance(part, dict) and "text" in part:
-                        parts.append(part["text"])
-                    elif isinstance(part, str):
-                        parts.append(part)
-                raw_text = "".join(parts).strip()
-            else:
-                raw_text = str(content).strip()
-            cleaned = _clean(raw_text)
-            if cleaned:
-                return cleaned
-        except Exception:
-            continue
-
-    raise RuntimeError(f"{agent_name} did not return a response from Gemini.")
+    output_tokens = 2048 if "CEO" in agent_name else 1280
+    return _clean(generate_text(system_prompt, user_content, agent_name, output_tokens=output_tokens))
 
 
 def _parse_kpis(ceo_text: str) -> list[str]:

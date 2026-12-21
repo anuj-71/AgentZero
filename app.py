@@ -1,6 +1,7 @@
 from flask import Flask, request, jsonify, Response
 from secrets import compare_digest
 from agents.swarm import run_swarm
+from agents.gemini import GeminiUnavailable
 import os
 import sys
 import requests
@@ -145,8 +146,12 @@ def run():
             "kpis": result.get("kpis", []),
             "revised_decision": result.get("revised_decision", ""),
         })
+    except GeminiUnavailable as error:
+        app.logger.warning("Boardroom stopped at %s: %s", error.stage, error)
+        return jsonify({"error": str(error)}), 502
     except Exception:
-        return jsonify({"error": "The boardroom could not complete this run. Check the configured AI provider and retry."}), 502
+        app.logger.error("Boardroom execution failed outside Gemini.")
+        return jsonify({"error": "The boardroom could not complete this run."}), 500
 
 
 @app.route("/api/testcases-report", methods=["GET"])
