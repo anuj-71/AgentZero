@@ -6,7 +6,7 @@
     page_room: "Live Voice Boardroom",
     page2: "Specialist Agent Analysis",
     page3: "CEO Executive Directive",
-    page4: "Surprise Round — Stress Test",
+    page4: "Surprise Round: Stress Test",
     page5: "Execution Trace Log",
   };
   const NODE_ORDER = ["research", "finance", "marketing", "challenge", "credit_risk", "compliance", "ceo"];
@@ -42,7 +42,7 @@
 
   // Voice Engine State (ElevenLabs -> automatic Browser SpeechSynthesis fallback)
   let voiceEnabled = true;
-  let elevenLabsHealthy = true;
+  let elevenLabsHealthy = false;
   let speechQueue = [];
   let isSpeaking = false;
   let activeAudio = null;
@@ -77,6 +77,8 @@
       const res = await fetch("/health", { cache: "no-store", signal: AbortSignal.timeout(15000) });
       clearTimeout(slowTimer);
       if (res.ok) {
+        const health = await res.json().catch(() => ({}));
+        elevenLabsHealthy = health.voiceConfigured === true;
         setServiceState("online", "Server online");
         return;
       }
@@ -760,7 +762,7 @@
       saveRun(problem, finalPayload);
       stopTimer();
       setStatusChip("done", "Decision issued");
-      showToast("Boardroom complete — CEO directive issued.", "success");
+      showToast("Boardroom complete: CEO directive issued.", "success");
     } catch (err) {
       stopTimer();
       const msg = err?.name === "TimeoutError"
@@ -939,7 +941,6 @@
     $("run_swarm_btn").addEventListener("click", runBoardroom);
     $("retry_run_btn").addEventListener("click", runBoardroom);
     $("run_surprise_btn").addEventListener("click", runSurprise);
-    $("export_pdf_top").addEventListener("click", downloadReport);
     $("export_pdf_btn").addEventListener("click", downloadReport);
 
     $("copy_decision_btn").addEventListener("click", async () => {

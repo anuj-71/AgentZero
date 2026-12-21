@@ -37,7 +37,7 @@ def enforce_rate_limit():
 
 @app.get("/health")
 def health():
-    return jsonify(status="ok")
+    return jsonify(status="ok", voiceConfigured=bool(os.getenv("ELEVENLABS_API_KEY", "").strip()))
 
 VOICE_CONFIG = {
     "nexus": {"primary": os.getenv("RESEARCH_VOICE_ID", "Xb7hH8MSUJpSbSDYk0k2"), "fallback": "Xb7hH8MSUJpSbSDYk0k2"},

@@ -18,7 +18,7 @@ The main page uses the live graph and exports the completed session to PDF. The 
 
 ## Deployment
 
-Build the Dockerfile and supply GEMINI_API_KEY, GEMINI_MODEL, and DEPLOY_ACCESS_PASSWORD as runtime secrets. Serve the app over HTTPS and allow enough request time for sequential provider calls. Sign in with username agentzero. Use /health for the host health check. The app has no database. The workspace displays provider failures without claiming that a decision was generated.
+Build the Dockerfile and supply GEMINI_API_KEY, GEMINI_MODEL and optional GEMINI_FALLBACK_MODEL as runtime settings. Serve the app over HTTPS and allow enough request time for sequential provider calls. The deployed demo is public and rate-limited. Use synthetic business briefs. Use /health for the host health check. The app has no database. The workspace displays provider failures without claiming that a decision was generated.
 
 The active backend is app.py and agents/swarm.py. The client lives in frontend/ with its live styles and script in frontend/assets/.
 
@@ -33,6 +33,6 @@ The local port mapping is for manual review. On a hosting service, pass the same
 
 ## Deploy directly on a hosting service
 
-Use Python 3.12. Install with pip install -r requirements.txt. Use waitress-serve --listen=0.0.0.0:$PORT app:app as the start command on a shell-based host. Set APP_ENV=production and supply GEMINI_API_KEY, GEMINI_MODEL and DEPLOY_ACCESS_PASSWORD as runtime secrets. Health path: /health.
+Use Python 3.12. Install with pip install -r requirements.txt. Use waitress-serve --listen=0.0.0.0:$PORT app:app as the start command on a shell-based host. Set APP_ENV=production and supply GEMINI_API_KEY, GEMINI_MODEL and optional GEMINI_FALLBACK_MODEL as runtime settings. Health path: /health.
 
 A live boardroom runs several Gemini calls in one HTTP request. Use a long-running web service and a proxy that can allow requests of several minutes. Avoid functions with fixed short request limits.
