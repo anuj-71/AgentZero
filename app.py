@@ -1,11 +1,32 @@
-from flask import Flask, request, jsonify, send_from_directory, Response
-from flask_cors import CORS
+from flask import Flask, request, jsonify, Response
+from secrets import compare_digest
 from agents.swarm import run_swarm
 import os
+import sys
 import requests
 
 app = Flask(__name__, static_folder="frontend", static_url_path="")
-CORS(app)
+app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
+
+access_password = os.getenv("DEPLOY_ACCESS_PASSWORD")
+if os.getenv("APP_ENV") == "production" and not access_password:
+    raise RuntimeError("Set DEPLOY_ACCESS_PASSWORD before starting AgentZero in production.")
+
+
+@app.before_request
+def require_deployment_access():
+    if request.path == "/health" or not access_password:
+        return None
+    credentials = request.authorization
+    if (credentials and credentials.type == "basic" and credentials.username == "agentzero"
+            and compare_digest((credentials.password or "").encode(), access_password.encode())):
+        return None
+    return Response("Sign in to AgentZero.", 401, {"WWW-Authenticate": 'Basic realm="AgentZero"'})
+
+
+@app.get("/health")
+def health():
+    return jsonify(status="ok")
 
 VOICE_CONFIG = {
     "nexus": {"primary": os.getenv("RESEARCH_VOICE_ID", "Xb7hH8MSUJpSbSDYk0k2"), "fallback": "Xb7hH8MSUJpSbSDYk0k2"},
@@ -28,24 +49,34 @@ VOICE_CONFIG = {
 
 @app.route("/")
 def index():
-    if os.path.exists(os.path.join("ai_boardroom", "templates", "index.html")):
-        return send_from_directory(os.path.join("ai_boardroom", "templates"), "index.html")
-    return send_from_directory("frontend", "index.html")
+    return app.send_static_file("index.html")
 
 
 @app.route("/terminal")
 def terminal():
-    return send_from_directory("frontend", "index.html")
+    return index()
+
+
+@app.route("/replay")
+def replay():
+    return app.send_static_file("replay.html")
 
 
 @app.route("/api/tts", methods=["POST"])
 def tts():
-    data = request.get_json(silent=True) or {}
-    text = data.get("text", "").strip()
-    agent = data.get("agent", "prime").lower()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "A JSON object is required."}), 400
+    text = data.get("text", "")
+    agent = data.get("agent", "prime")
+    if not isinstance(text, str) or not isinstance(agent, str):
+        return jsonify({"error": "Text and agent must be strings."}), 400
+    text, agent = text.strip(), agent.lower()
     eleven_key = os.getenv("ELEVENLABS_API_KEY", "")
-    if not text or not eleven_key:
-        return jsonify({"error": "Missing text or ELEVENLABS_API_KEY"}), 400
+    if not text:
+        return jsonify({"error": "Text is required."}), 400
+    if not eleven_key:
+        return jsonify({"error": "Voice synthesis is unavailable."}), 503
 
     cfg = VOICE_CONFIG.get(agent, {"primary": os.getenv("CEO_VOICE_ID", "JBFqnCBsd6RMkjVDRZzb"), "fallback": "JBFqnCBsd6RMkjVDRZzb"})
     primary_voice = cfg["primary"]
@@ -53,9 +84,6 @@ def tts():
 
     # Truncate text if long to preserve response speed
     clean_text = text[:600]
-    
-    # Get ElevenLabs model ID from environment
-    model_id = os.getenv("ELEVENLABS_MODEL_ID", "eleven_flash_v2_5")
 
     headers = {
         "xi-api-key": eleven_key,
@@ -63,7 +91,7 @@ def tts():
     }
     payload = {
         "text": clean_text,
-        "model_id": model_id,
+        "model_id": os.getenv("ELEVENLABS_MODEL_ID", "eleven_flash_v2_5"),
         "voice_settings": {
             "stability": 0.5,
             "similarity_boost": 0.75
@@ -84,16 +112,21 @@ def tts():
             if r_fallback.status_code == 200:
                 return Response(r_fallback.content, mimetype="audio/mpeg")
         
-        return jsonify({"error": f"ElevenLabs API status {r.status_code}: {r.text}"}), r.status_code
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": "Voice synthesis provider rejected the request."}), 502
+    except requests.RequestException:
+        return jsonify({"error": "Voice synthesis provider is unavailable."}), 502
 
 
 @app.route("/api/run", methods=["POST"])
 def run():
-    data = request.get_json(silent=True) or {}
-    business_problem = data.get("business_problem", "").strip()
-    surprise = data.get("surprise", "").strip()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "A JSON object is required."}), 400
+    business_problem = data.get("business_problem", "")
+    surprise = data.get("surprise", "")
+    if not isinstance(business_problem, str) or not isinstance(surprise, str):
+        return jsonify({"error": "Problem and surprise must be strings."}), 400
+    business_problem, surprise = business_problem.strip(), surprise.strip()
     if not business_problem:
         return jsonify({"error": "business_problem is required"}), 400
     try:
@@ -112,14 +145,14 @@ def run():
             "kpis": result.get("kpis", []),
             "revised_decision": result.get("revised_decision", ""),
         })
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    except Exception:
+        return jsonify({"error": "The boardroom could not complete this run. Check the configured AI provider and retry."}), 502
 
 
 @app.route("/api/testcases-report", methods=["GET"])
 def testcases_report():
     import json
-    report_path = os.path.join("data", "testcases_report.json")
+    report_path = os.path.join(app.root_path, "data", "testcases_report.json")
     if os.path.exists(report_path):
         with open(report_path, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -128,10 +161,4 @@ def testcases_report():
 
 
 if __name__ == "__main__":
-    # Use debug=False for production, True only for development
-    import sys
-    debug_mode = "--debug" in sys.argv
-    app.run(debug=debug_mode, port=5000)
-
-
-
+    app.run(debug="--debug" in sys.argv and os.getenv("APP_ENV") != "production", host=os.getenv("HOST", "127.0.0.1"), port=int(os.getenv("PORT", "5000")))

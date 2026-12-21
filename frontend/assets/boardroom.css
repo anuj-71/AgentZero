@@ -1,0 +1,513 @@
+* {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #101923;
+      color: #edf3f7;
+      font-family: Manrope, system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      min-width: 260px;
+      background-color: #0c141d;
+      border-right: 1px solid #243446;
+      display: flex;
+      flex-direction: column;
+      padding: 24px 0;
+    }
+
+    .brand-box {
+      padding: 0 20px 24px 20px;
+      border-bottom: 1px solid #161616;
+    }
+
+    .brand-title {
+      color: #00ff88;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .brand-sub {
+      color: #555;
+      font-size: 11px;
+      margin-top: 4px;
+    }
+
+    .nav-links {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 20px 12px;
+      list-style: none;
+      flex: 1;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      color: #888;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .nav-link:hover {
+      color: #00ff88;
+      background-color: #0f0f0f;
+      border-color: #243446;
+    }
+
+    .nav-link.active {
+      color: #000;
+      background-color: #00ff88;
+      border-color: #00ff88;
+      font-weight: 700;
+    }
+
+    .nav-num {
+      font-size: 10px;
+      opacity: 0.8;
+    }
+
+    .sidebar-footer {
+      padding: 16px 20px;
+      border-top: 1px solid #161616;
+      color: #444;
+      font-size: 10px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Main Container */
+    .main-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 32px 40px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .page-section {
+      display: none;
+      flex-direction: column;
+      gap: 20px;
+      max-width: 1100px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .page-section.active {
+      display: flex;
+    }
+
+    .section-header {
+      border-bottom: 1px solid #1c1c1c;
+      padding-bottom: 16px;
+      margin-bottom: 4px;
+    }
+
+    .section-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 0.5px;
+    }
+
+    .section-desc {
+      color: #666;
+      font-size: 12px;
+      margin-top: 4px;
+    }
+
+    /* Form & Input Elements */
+    textarea {
+      width: 100%;
+      background-color: #0c141d;
+      border: 1px solid #222;
+      color: #00ff88;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      padding: 16px;
+      outline: none;
+      resize: vertical;
+      line-height: 1.6;
+    }
+
+    textarea:focus {
+      border-color: #00ff88;
+    }
+
+    textarea::placeholder {
+      color: #444;
+    }
+
+    .btn {
+      background-color: #00ff88;
+      color: #000000;
+      border: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 14px 28px;
+      cursor: pointer;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: all 0.15s ease;
+      width: fit-content;
+    }
+
+    .btn:hover:not(:disabled) {
+      background-color: #1aff95;
+      box-shadow: 0 0 15px rgba(0, 255, 136, 0.3);
+    }
+
+    .btn:disabled {
+      background-color: #1c1c1c;
+      color: #555;
+      cursor: not-allowed;
+      border: 1px solid #2a2a2a;
+    }
+
+    /* Status Bar */
+    .status-bar {
+      background-color: #060606;
+      border: 1px solid #243446;
+      padding: 12px 16px;
+      font-size: 12px;
+      color: #888;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      background-color: #444;
+      display: inline-block;
+    }
+
+    .status-bar.active .status-dot {
+      background-color: #00ff88;
+      box-shadow: 0 0 8px #00ff88;
+    }
+
+    .cursor-blink {
+      display: inline-block;
+      width: 8px;
+      height: 14px;
+      background-color: #00ff88;
+      vertical-align: middle;
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    /* Agent Badges List */
+    .agent-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .agent-badge {
+      background-color: #0d0d0d;
+      border: 1px solid #222;
+      padding: 8px 12px;
+      font-size: 11px;
+      color: #aaa;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .agent-badge strong {
+      color: #fff;
+    }
+
+    .badge-icon {
+      color: #00ff88;
+    }
+
+    /* Page 2: Swarm Analysis Cards */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .agent-card {
+      background-color: #0c141d;
+      border: 1px solid #222;
+      display: flex;
+      flex-direction: column;
+      min-height: 280px;
+    }
+
+    .agent-card-header {
+      padding: 12px 16px;
+      background-color: #0d0d0d;
+      border-bottom: 1px solid #243446;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .agent-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .tag-research { background-color: rgba(0, 255, 136, 0.1); color: #00ff88; border: 1px solid #00ff88; }
+    .tag-finance { background-color: rgba(56, 189, 248, 0.1); color: #38bdf8; border: 1px solid #38bdf8; }
+    .tag-marketing { background-color: rgba(192, 132, 252, 0.1); color: #c084fc; border: 1px solid #c084fc; }
+
+    .agent-card-content {
+      padding: 16px;
+      font-size: 12px;
+      color: #ccc;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      flex: 1;
+      overflow-y: auto;
+      max-height: 380px;
+    }
+
+    .card-empty {
+      color: #444;
+      font-style: italic;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      min-height: 180px;
+    }
+
+    /* Challenge Card */
+    .challenge-card {
+      background-color: #0c141d;
+      border: 1px solid #ff4444;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .challenge-card-header {
+      background-color: #140808;
+      border-bottom: 1px solid #ff4444;
+      padding: 12px 16px;
+      color: #ff5555;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.5px;
+    }
+
+    .challenge-card-content {
+      padding: 18px;
+      font-size: 12px;
+      color: #ddd;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    /* Page 3: Boardroom CEO Decision */
+    .ceo-container {
+      background-color: #0c141d;
+      border: 1px solid #222;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .ceo-section-block {
+      border-left: 2px solid #333;
+      padding-left: 16px;
+      margin-bottom: 4px;
+    }
+
+    .ceo-section-block.decision { border-left-color: #00ff88; }
+    .ceo-section-block.evidence { border-left-color: #38bdf8; }
+    .ceo-section-block.rejected { border-left-color: #ff5555; }
+    .ceo-section-block.risks { border-left-color: #facc15; }
+    .ceo-section-block.implementation { border-left-color: #ffffff; }
+    .ceo-section-block.kpis-block { border-left-color: #00ff88; }
+
+    .ceo-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lbl-decision { color: #00ff88; }
+    .lbl-evidence { color: #38bdf8; }
+    .lbl-rejected { color: #ff5555; }
+    .lbl-risks { color: #facc15; }
+    .lbl-implementation { color: #ffffff; }
+    .lbl-kpis { color: #00ff88; }
+
+    .ceo-text {
+      color: #ccc;
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+
+    /* Pulsing KPI container */
+    .kpi-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .kpi-pill {
+      background-color: #05150d;
+      border: 1px solid #00ff88;
+      color: #00ff88;
+      padding: 10px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      animation: pulse-border 2.5s infinite ease-in-out;
+    }
+
+    @keyframes pulse-border {
+      0%, 100% { box-shadow: 0 0 3px rgba(0, 255, 136, 0.2); }
+      50% { box-shadow: 0 0 12px rgba(0, 255, 136, 0.6); }
+    }
+
+    /* Page 4: Surprise Round */
+    .surprise-box {
+      background-color: #0c141d;
+      border: 1px solid #222;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .revised-display {
+      background-color: #050505;
+      border: 1px solid #333;
+      padding: 20px;
+      color: #eee;
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      min-height: 140px;
+    }
+
+    /* Page 5: Terminal Trace Log */
+    .terminal-container {
+      background-color: #040404;
+      border: 1px solid #1c1c1c;
+      padding: 20px;
+      min-height: 480px;
+      max-height: 600px;
+      overflow-y: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .log-line {
+      display: flex;
+      gap: 12px;
+      line-height: 1.6;
+    }
+
+    .log-ts {
+      color: #444;
+      user-select: none;
+    }
+
+    .log-content {
+      color: #bbb;
+    }
+
+    .log-research { color: #00ff88; }
+    .log-finance { color: #38bdf8; }
+    .log-marketing { color: #c084fc; }
+    .log-challenge { color: #ff5555; }
+    .log-ceo { color: #50fa7b; font-weight: 700; }
+    .log-surprise { color: #ffd600; font-weight: 700; }
+.nav-link { width: 100%; text-align: left; font: inherit; cursor: pointer; }
+.main-content { min-width: 0; }
+.section-title { font-size: clamp(1.65rem, 4vw, 2.6rem); letter-spacing: -.04em; }
+textarea { font-family: inherit; font-size: 1rem; }
+:where(button, a, textarea):focus-visible { outline: 2px solid #78d9cc; outline-offset: 4px; }
+@media (max-width: 800px) {
+  body { flex-direction: column; }
+  .sidebar { width: 100%; min-width: 0; padding: 1rem; }
+  .brand-box { padding: 0 0 1rem; }
+  .nav-links { display: flex; flex-wrap: wrap; }
+  .nav-link { border-radius: .4rem; }
+  .main-content { width: 100%; padding: 1rem; }
+  .page-section { overflow-wrap: anywhere; }
+  #page2 *, #page3 * { min-width: 0; }
+  .cards-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+body { background: #0d211a; color: #f4f4df; }
+.sidebar { background: #10291f; border-color: #355043; }
+.brand-title { color: #edf1d9; font-size: 1.35rem; }
+.nav-link { color: #bdcdbf; }
+.nav-link.active { color: #e6f5ba; background: #294437; border-color: #b2d584; }
+.nav-link:hover { background: #234035; }
+#page1 .section-header { border: 0; margin-bottom: 1.6rem; }
+#page1 .section-title { font-size: clamp(3rem, 7vw, 6.5rem); line-height: .94; letter-spacing: -.075em; max-width: 15ch; }
+#page1 .section-desc { max-width: 57ch; margin-top: 1rem; font-size: 1rem; color: #bfcec2; }
+.boardroom-start { display: grid; grid-template-columns: 1.5fr 1fr; align-items: start; gap: 1.25rem; }
+.brief-sheet { background: #edf0dd; color: #193129; border-radius: 1rem; padding: clamp(1rem, 3vw, 2rem); display: grid; gap: .9rem; }
+.brief-sheet label { color: #264638 !important; font-size: .9rem !important; font-weight: 800; }
+.brief-sheet textarea { min-height: 160px; background: #f9faed; color: #172f26; border: 1px solid #728b7b; border-radius: .6rem; }
+.brief-sheet .btn { background: #15392c; border: 1px solid #15392c; color: #f6f8e8; border-radius: .55rem; }
+.brief-sheet .status-bar { color: #263c31; }
+.boardroom-roster { border-top: 1px solid #648171; padding-top: .8rem; }
+.boardroom-roster h2 { font-size: 1.3rem; font-weight: 800; }
+.boardroom-roster .agent-badges { display: grid; gap: 0; margin: .4rem 0 0; }
+.boardroom-roster .agent-badge { display: block; border: 0; border-bottom: 1px solid #375348; border-radius: 0; background: transparent; color: #ceddcd; padding: .85rem 0; line-height: 1.6; }
+.boardroom-roster .badge-icon { display: none; }
+@media(max-width: 975px) { .boardroom-start { grid-template-columns: 1fr; } }
+.nav-link { background: transparent; border: 1px solid transparent; }
+.nav-link.active { border-color: #93b38f; }
+.brand-sub { color: #b5cbbd; }
+.brief-sheet .status-bar { background: #dde5d1; border-color: #a9b7a1; border-radius: .45rem; }
+.brief-sheet .btn[onclick] { background: transparent !important; color: #15392c !important; border-color: #6e8978 !important; }
