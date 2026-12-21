@@ -1,6 +1,13 @@
 # AgentZero Boardroom
 
+Live demo: **https://boardroom-zero.onrender.com**
+
 AgentZero convenes a business decision panel covering research, finance, marketing, credit risk and compliance. LangGraph runs the reviews and a CEO synthesizes the result. A surprise event can trigger a revised decision.
+
+## Preview
+
+![AgentZero — Brief](docs/screenshots/desktop-brief.png)
+![AgentZero — CEO Decision](docs/screenshots/desktop-decision.png)
 
 ## Local setup
 

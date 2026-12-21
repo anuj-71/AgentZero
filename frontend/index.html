@@ -1,229 +1,382 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AgentZero Boardroom</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/boardroom.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentZero — Autonomous Strategy Boardroom</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Crect x='8' y='8' width='6' height='6' rx='1' fill='%23fff'/%3E%3Crect x='18' y='8' width='6' height='6' rx='1' fill='%23fff'/%3E%3Crect x='18' y='18' width='6' height='6' rx='1' fill='%23fff'/%3E%3Cpath d='M11 14v4a3 3 0 0 0 3 3h4' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E" />
+  <meta name="description" content="LangGraph multi-agent executive boardroom covering research, finance, marketing, conflict review, credit risk, compliance, and adaptive CEO synthesis." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <link rel="stylesheet" href="/assets/boardroom.css" />
 </head>
 <body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Boardroom navigation">
+      <div class="sidebar-top">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+              <path d="M6.5 10v4a3.5 3.5 0 0 0 3.5 3.5h4"/>
+            </svg>
+          </span>
+          <div class="brand-text">
+            <strong>AgentZero</strong>
+            <span>Strategy Boardroom</span>
+          </div>
+        </div>
 
-  <!-- Left Sidebar -->
-  <aside class="sidebar">
-    <div class="brand-box">
-      <div class="brand-title">AgentZero</div>
-      <div class="brand-sub">Business decision workspace</div>
+        <nav class="nav-list" aria-label="Workspace views">
+          <button type="button" class="nav-link active" data-page="page1" id="nav_page1">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <span>Brief</span>
+          </button>
+          <button type="button" class="nav-link" data-page="page2" id="nav_page2">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            <span>Analysis</span>
+            <span class="nav-badge" id="badge_analysis" hidden>6</span>
+          </button>
+          <button type="button" class="nav-link" data-page="page3" id="nav_page3">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+            <span>CEO Decision</span>
+            <span class="nav-dot" id="dot_decision" hidden></span>
+          </button>
+          <button type="button" class="nav-link" data-page="page4" id="nav_page4">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>Surprise Round</span>
+            <span class="nav-dot amber" id="dot_surprise" hidden></span>
+          </button>
+          <button type="button" class="nav-link" data-page="page5" id="nav_page5">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            <span>Execution Log</span>
+            <span class="nav-badge" id="badge_logs">0</span>
+          </button>
+        </nav>
+
+        <div class="history-section">
+          <div class="history-header">
+            <span>Recent Runs</span>
+            <button type="button" class="text-btn" id="clear_history_btn" hidden>Clear</button>
+          </div>
+          <div id="run_history_list" class="history-list">
+            <p class="history-empty">Completed sessions appear here.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="service-pill" id="service_pill" data-state="checking" role="status">
+          <span class="service-dot"></span>
+          <span id="service_label">Checking server</span>
+        </div>
+        <a class="replay-link" href="/replay">Scripted replay ↗</a>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-wrap">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile_menu_btn" aria-label="Toggle navigation" aria-expanded="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <span class="breadcrumb" id="topbar_title">Brief &amp; Mission Control</span>
+        </div>
+        <div class="topbar-right">
+          <span class="status-chip" id="status_bar" role="status" aria-live="polite">
+            <span class="status-dot"></span>
+            <span id="status_text">Ready</span>
+            <span class="elapsed-tag" id="elapsed_tag" hidden>0s</span>
+          </span>
+          <button type="button" class="btn btn-secondary btn-sm" id="export_pdf_top">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Export PDF</span>
+          </button>
+        </div>
+      </header>
+
+      <div id="toast_region" class="toast-region" aria-live="polite"></div>
+
+      <div id="cold_start_banner" class="banner banner-warn" role="status" hidden>
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Waking AgentZero on Render Free (typically 30–55s). Requests will proceed automatically.</span>
+      </div>
+
+      <main class="main-content">
+        <!-- PAGE 1: BRIEF -->
+        <section class="page-section active" id="page1">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">LangGraph Multi-Agent Orchestration</p>
+              <h1>Put a strategic decision before the board.</h1>
+              <p class="page-desc">Seven specialist agents evaluate constraints, surface inter-department conflicts, stress-test credit risk and RBI compliance, and issue a structured CEO directive.</p>
+            </div>
+          </div>
+
+          <div class="brief-grid">
+            <div class="panel composer-card">
+              <div class="card-head-row">
+                <label for="business_problem" class="field-label">Business Problem &amp; Constraints</label>
+                <span class="mono-dim" id="problem_chars">0 chars</span>
+              </div>
+
+              <textarea
+                id="business_problem"
+                rows="6"
+                placeholder="Describe the business problem, budget, constraints, and decision options (e.g. INR 10,000 budget, ≤19% interest rate, ≤2% churn)…"
+              ></textarea>
+
+              <div class="preset-row" aria-label="Example briefs">
+                <span class="preset-label">Presets:</span>
+                <button type="button" class="preset-chip" data-preset="A small digital lender has a budget of INR 10,000 to increase monthly loan processing capacity from 100 to 120 loans while keeping customer interest rate at or below 19% per year and churn below 2%. Compare documentation automation (INR 8,000) vs staff training (INR 12,000).">Loan capacity (INR 10k)</button>
+                <button type="button" class="preset-chip" data-preset="An Indian NBFC wants to allocate INR 50,00,000 across salaried personal loans (max 16% APR, 2.5% expected default) and micro-merchant credit (max 19% APR, 6.2% expected default). No segment can exceed 70% of capital.">Capital allocation (RBI)</button>
+                <button type="button" class="preset-chip" data-preset="A fintech lender has 5,000 active borrowers with a 3.8% default rate and wants to cut defaults under 3.0% within 90 days using a INR 2,50,000 retention budget without raising rates above 19%.">Default reduction plan</button>
+              </div>
+
+              <div class="composer-footer">
+                <span class="hint-text">Typical live run: 35–60s across sequential agents</span>
+                <div class="action-group">
+                  <button type="button" class="btn btn-ghost" id="clear_problem_btn">Clear</button>
+                  <button type="button" class="btn btn-primary" id="run_swarm_btn">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    <span id="run_btn_label">Convene Boardroom</span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="brief_error" class="inline-error" role="alert" hidden>
+                <span id="brief_error_text"></span>
+                <button type="button" class="btn btn-sm btn-secondary" id="retry_run_btn">Retry</button>
+              </div>
+
+              <!-- Running Progress Bar -->
+              <div id="run_progress_box" class="run-progress-box" hidden>
+                <div class="progress-head">
+                  <span class="spinner" aria-hidden="true"></span>
+                  <strong id="progress_label">Executing LangGraph workflow…</strong>
+                  <span class="mono-dim" id="progress_elapsed">0s</span>
+                </div>
+                <div class="progress-track"><div class="progress-bar" id="progress_bar"></div></div>
+                <p class="progress-note">Agents run sequentially on live Gemini models with automatic failover across backup keys.</p>
+              </div>
+            </div>
+
+            <!-- Pipeline Overview -->
+            <aside class="panel pipeline-card" aria-label="Agent pipeline">
+              <h2>Execution Pipeline</h2>
+              <ol class="pipeline-list" id="pipeline_list">
+                <li class="pipeline-step" data-node="research">
+                  <span class="node-marker">01</span>
+                  <div>
+                    <strong>Research Agent</strong>
+                    <p>Market opportunity, target users, competitors &amp; risks.</p>
+                  </div>
+                </li>
+                <li class="pipeline-step" data-node="finance">
+                  <span class="node-marker">02</span>
+                  <div>
+                    <strong>Finance &amp; Treasury</strong>
+                    <p>Unit economics, cost of funds, margins &amp; break-even.</p>
+                  </div>
+                </li>
+                <li class="pipeline-step" data-node="marketing">
+                  <span class="node-marker">03</span>
+                  <div>
+                    <strong>Marketing &amp; Sales</strong>
+                    <p>Positioning, acquisition channels &amp; GO / NO-GO.</p>
+                  </div>
+                </li>
+                <li class="pipeline-step" data-node="challenge">
+                  <span class="node-marker">04</span>
+                  <div>
+                    <strong>Conflict Reviewer</strong>
+                    <p>Resolves growth vs. cost/risk tension between teams.</p>
+                  </div>
+                </li>
+                <li class="pipeline-step" data-node="credit_risk">
+                  <span class="node-marker">05</span>
+                  <div>
+                    <strong>Credit Risk Agent</strong>
+                    <p>Default stress test, segment limits &amp; exposure caps.</p>
+                  </div>
+                </li>
+                <li class="pipeline-step" data-node="compliance">
+                  <span class="node-marker">06</span>
+                  <div>
+                    <strong>Compliance Agent</strong>
+                    <p>RBI rules, 19% rate cap &amp; concentration checks.</p>
+                  </div>
+                </li>
+                <li class="pipeline-step" data-node="ceo">
+                  <span class="node-marker">07</span>
+                  <div>
+                    <strong>CEO Agent</strong>
+                    <p>Strategy comparison, final directive, steps &amp; KPIs.</p>
+                  </div>
+                </li>
+              </ol>
+            </aside>
+          </div>
+        </section>
+
+        <!-- PAGE 2: ANALYSIS (ALL 6 REAL DEPARTMENT OUTPUTS) -->
+        <section class="page-section" id="page2">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">Department Deep Dive</p>
+              <h2>Specialist Agent Analysis</h2>
+              <p class="page-desc">All six department assessments feeding the CEO's final decision.</p>
+            </div>
+          </div>
+
+          <div class="dept-grid">
+            <article class="panel dept-card">
+              <div class="dept-header">
+                <span class="dept-title"><span class="role-dot dot-emerald"></span>Research Agent</span>
+                <button type="button" class="icon-copy-btn" data-copy-target="research_card_content" title="Copy">Copy</button>
+              </div>
+              <div class="dept-body" id="research_card_content"><span class="empty-msg">Run a boardroom brief to populate research findings.</span></div>
+            </article>
+
+            <article class="panel dept-card">
+              <div class="dept-header">
+                <span class="dept-title"><span class="role-dot dot-blue"></span>Finance &amp; Treasury</span>
+                <button type="button" class="icon-copy-btn" data-copy-target="finance_card_content" title="Copy">Copy</button>
+              </div>
+              <div class="dept-body" id="finance_card_content"><span class="empty-msg">Run a boardroom brief to populate financial analysis.</span></div>
+            </article>
+
+            <article class="panel dept-card">
+              <div class="dept-header">
+                <span class="dept-title"><span class="role-dot dot-violet"></span>Marketing &amp; Sales</span>
+                <button type="button" class="icon-copy-btn" data-copy-target="marketing_card_content" title="Copy">Copy</button>
+              </div>
+              <div class="dept-body" id="marketing_card_content"><span class="empty-msg">Run a boardroom brief to populate marketing strategy.</span></div>
+            </article>
+
+            <article class="panel dept-card">
+              <div class="dept-header">
+                <span class="dept-title"><span class="role-dot dot-amber"></span>Credit Risk Agent</span>
+                <button type="button" class="icon-copy-btn" data-copy-target="credit_risk_card_content" title="Copy">Copy</button>
+              </div>
+              <div class="dept-body" id="credit_risk_card_content"><span class="empty-msg">Run a boardroom brief to populate credit risk stress test.</span></div>
+            </article>
+
+            <article class="panel dept-card">
+              <div class="dept-header">
+                <span class="dept-title"><span class="role-dot dot-cyan"></span>Compliance Agent</span>
+                <button type="button" class="icon-copy-btn" data-copy-target="compliance_card_content" title="Copy">Copy</button>
+              </div>
+              <div class="dept-body" id="compliance_card_content"><span class="empty-msg">Run a boardroom brief to populate RBI compliance checks.</span></div>
+            </article>
+
+            <article class="panel dept-card dept-card-conflict">
+              <div class="dept-header">
+                <span class="dept-title"><span class="role-dot dot-rose"></span>Inter-Department Conflict Review</span>
+                <button type="button" class="icon-copy-btn" data-copy-target="challenge_card_content" title="Copy">Copy</button>
+              </div>
+              <div class="dept-body" id="challenge_card_content"><span class="empty-msg">Cross-department disagreements will be highlighted here.</span></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- PAGE 3: CEO DECISION -->
+        <section class="page-section" id="page3">
+          <div class="page-head page-head-row">
+            <div>
+              <p class="eyebrow">Executive Synthesis</p>
+              <h2>CEO Directive</h2>
+              <p class="page-desc">Structured decision synthesized from all specialist reports and conflict resolution.</p>
+            </div>
+            <div class="action-group">
+              <button type="button" class="btn btn-secondary btn-sm" id="copy_decision_btn">Copy Decision</button>
+              <button type="button" class="btn btn-primary btn-sm" id="export_pdf_btn">Export PDF</button>
+            </div>
+          </div>
+
+          <div id="ceo_decision_display" class="decision-container">
+            <div class="panel empty-panel">
+              <h3>No executive directive yet</h3>
+              <p>Submit a business problem from the Brief tab to convene the board and generate a CEO decision.</p>
+              <button type="button" class="btn btn-primary btn-sm" data-goto-page="page1">Go to Brief</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 4: SURPRISE ROUND -->
+        <section class="page-section" id="page4">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">Stress Testing</p>
+              <h2>Surprise Round</h2>
+              <p class="page-desc">Inject a sudden market disruption to see how the Adaptive CEO revises the original strategy.</p>
+            </div>
+          </div>
+
+          <div class="panel composer-card">
+            <label for="surprise_input" class="field-label">Disruption / Surprise Event</label>
+            <textarea
+              id="surprise_input"
+              rows="3"
+              placeholder="e.g. Budget cut by 40%, competitor drops APR to 14%, or RBI tightens unsecured exposure limits…"
+              disabled
+            ></textarea>
+            <div class="preset-row">
+              <span class="preset-label">Quick shocks:</span>
+              <button type="button" class="preset-chip surprise-preset" data-preset="Available budget is cut by 40% effective immediately." disabled>40% budget cut</button>
+              <button type="button" class="preset-chip surprise-preset" data-preset="A major competitor launches instant approvals at 15% APR." disabled>Competitor cuts rate</button>
+              <button type="button" class="preset-chip surprise-preset" data-preset="Portfolio default rate unexpectedly spikes by 1.8% across new borrowers." disabled>Default spike +1.8%</button>
+            </div>
+            <div class="composer-footer">
+              <span class="hint-text" id="surprise_hint">Complete an initial boardroom run first to unlock the surprise round.</span>
+              <button type="button" class="btn btn-primary" id="run_surprise_btn" disabled>Inject Surprise</button>
+            </div>
+          </div>
+
+          <div class="compare-grid">
+            <article class="panel compare-card">
+              <div class="dept-header"><span class="dept-title">Original Decision</span></div>
+              <div class="dept-body" id="original_decision_ref"><span class="empty-msg">No baseline decision available yet.</span></div>
+            </article>
+            <article class="panel compare-card revised-card">
+              <div class="dept-header"><span class="dept-title"><span class="role-dot dot-amber"></span>Revised Adaptive Directive</span></div>
+              <div class="dept-body" id="revised_decision_display"><span class="empty-msg">Inject a surprise event above to generate an adapted strategy.</span></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- PAGE 5: EXECUTION LOG -->
+        <section class="page-section" id="page5">
+          <div class="page-head page-head-row">
+            <div>
+              <p class="eyebrow">Observability</p>
+              <h2>Execution Trace</h2>
+              <p class="page-desc">Timestamped LangGraph state transitions and error events for this session.</p>
+            </div>
+            <div class="filter-row" id="log_filters" role="group" aria-label="Filter trace entries">
+              <button type="button" class="filter-chip active" data-filter="ALL">All</button>
+              <button type="button" class="filter-chip" data-filter="RESEARCH">Research</button>
+              <button type="button" class="filter-chip" data-filter="FINANCE">Finance</button>
+              <button type="button" class="filter-chip" data-filter="CREDIT RISK">Risk</button>
+              <button type="button" class="filter-chip" data-filter="CEO">CEO</button>
+              <button type="button" class="filter-chip" data-filter="ERROR">Errors</button>
+            </div>
+          </div>
+
+          <div class="panel terminal-container" id="trace_log_container">
+            <div class="log-empty">No events recorded yet. Dispatch a brief to stream the execution trace.</div>
+          </div>
+        </section>
+      </main>
     </div>
-
-    <ul class="nav-links">
-      <li>
-        <button type="button" class="nav-link active" data-page="page1" id="nav_page1">
-          <span>Brief</span>
-        </button>
-      </li>
-      <li>
-        <button type="button" class="nav-link" data-page="page2" id="nav_page2">
-          <span>Analysis</span>
-        </button>
-      </li>
-      <li>
-        <button type="button" class="nav-link" data-page="page3" id="nav_page3">
-          <span>Decision</span>
-        </button>
-      </li>
-      <li>
-        <button type="button" class="nav-link" data-page="page4" id="nav_page4">
-          <span>Surprise round</span>
-        </button>
-      </li>
-      <li>
-        <button type="button" class="nav-link" data-page="page5" id="nav_page5">
-          <span>Execution log</span>
-        </button>
-      </li>
-    </ul>
-  </aside>
-
-  <!-- Main Content Areas -->
-  <main class="main-content">
-
-    <!-- PAGE 1: Brief -->
-    <section class="page-section active" id="page1">
-      <div class="section-header">
-        <h1 class="section-title">Put a strategy<br>before the board.</h1>
-        <p class="section-desc">Explore a business decision through research, finance, marketing, risk and compliance.</p>
-      </div>
-
-      <div class="boardroom-start"><div class="brief-sheet">
-        <label for="business_problem" style="color: #888; font-size: 11px; letter-spacing: 0.5px; text-transform: uppercase;">
-          Business problem
-        </label>
-        <textarea id="business_problem" rows="6" placeholder="Enter business problem statement... (e.g. A retail company wants to launch an online grocery delivery service)"></textarea>
-
-        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
-          <button class="btn" id="run_swarm_btn">
-            <span>Convene boardroom</span>
-            <span>&rarr;</span>
-          </button>
-          <button class="btn" onclick="downloadReport()" style="background-color: #1a1a2e; border-color: #7c3aed; color: #c4b5fd;">
-            <span>Export session PDF</span>
-            <span>&darr;</span>
-          </button>
-        </div>
-
-        <div class="status-bar" id="status_bar" role="status">
-          <span class="status-dot"></span>
-          <span id="status_text">Ready for a business brief</span>
-          <span class="cursor-blink" id="status_cursor" style="display: none;"></span>
-        </div>
-
-      </div><aside class="boardroom-roster" aria-label="Boardroom roles"><h2>At the table</h2><div class="agent-badges">
-          <div class="agent-badge">
-            <span class="badge-icon">&#9632;</span>
-            <span><strong>RESEARCH AGENT</strong>: Market, Competition & Opportunities</span>
-          </div>
-          <div class="agent-badge">
-            <span class="badge-icon">&#9632;</span>
-            <span><strong>FINANCE AGENT</strong>: Unit Economics & Break-Even Feasibility</span>
-          </div>
-          <div class="agent-badge">
-            <span class="badge-icon">&#9632;</span>
-            <span><strong>MARKETING AGENT</strong>: Positioning & Acquisition Channels</span>
-          </div>
-          <div class="agent-badge">
-            <span class="badge-icon">&#9632;</span>
-            <span><strong>CHALLENGE AGENT</strong>: Critical Review & Conflict Resolution</span>
-          </div>
-          <div class="agent-badge">
-            <span class="badge-icon">&#9632;</span>
-            <span><strong>CEO AGENT</strong>: Synthesis, Directives & KPI Governance</span>
-          </div>
-        </div>
-      </aside></div>
-    </section>
-
-    <!-- PAGE 2: Analysis -->
-    <section class="page-section" id="page2">
-      <div class="section-header">
-        <h2 class="section-title">Analysis // DEPARTMENT DEEP DIVE</h2>
-        <p class="section-desc">Parallel intelligence synthesis from specialized agent units.</p>
-      </div>
-
-      <div class="cards-grid">
-        <!-- Research Card -->
-        <div class="agent-card" id="research_card">
-          <div class="agent-card-header">
-            <span class="agent-tag tag-research">RESEARCH AGENT</span>
-            <span style="color: #555; font-size: 10px;">NODE 01</span>
-          </div>
-          <div class="agent-card-content" id="research_card_content">
-            <div class="card-empty">Agent standing by...</div>
-          </div>
-        </div>
-
-        <!-- Finance Card -->
-        <div class="agent-card" id="finance_card">
-          <div class="agent-card-header">
-            <span class="agent-tag tag-finance">FINANCE AGENT</span>
-            <span style="color: #555; font-size: 10px;">NODE 02</span>
-          </div>
-          <div class="agent-card-content" id="finance_card_content">
-            <div class="card-empty">Agent standing by...</div>
-          </div>
-        </div>
-
-        <!-- Marketing Card -->
-        <div class="agent-card" id="marketing_card">
-          <div class="agent-card-header">
-            <span class="agent-tag tag-marketing">MARKETING AGENT</span>
-            <span style="color: #555; font-size: 10px;">NODE 03</span>
-          </div>
-          <div class="agent-card-content" id="marketing_card_content">
-            <div class="card-empty">Agent standing by...</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Challenge Card -->
-      <div class="challenge-card" id="challenge_card">
-        <div class="challenge-card-header">
-          &#9889; AGENT DISAGREEMENT // CHALLENGE LOG
-        </div>
-        <div class="challenge-card-content" id="challenge_card_content">
-          <div class="card-empty">Agent standing by...</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- PAGE 3: BOARDROOM -->
-    <section class="page-section" id="page3">
-      <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-        <div>
-          <h2 class="section-title">BOARDROOM // CEO EXECUTIVE DIRECTIVE</h2>
-          <p class="section-desc">Unified executive mandate synthesized from agent consensus and challenge resolution.</p>
-        </div>
-        <button class="btn" onclick="downloadReport()" style="background-color: #1a1a2e; border-color: #7c3aed; color: #c4b5fd;">
-          <span>DOWNLOAD FULL PDF</span>
-          <span>&darr;</span>
-        </button>
-      </div>
-
-      <div class="ceo-container" id="ceo_decision_display">
-        <div class="card-empty" id="ceo_empty_state">Executive directive awaiting swarm completion...</div>
-      </div>
-    </section>
-
-    <!-- PAGE 4: Surprise round -->
-    <section class="page-section" id="page4">
-      <div class="section-header">
-        <h2 class="section-title">Surprise round // ADAPTIVE RE-EVALUATION</h2>
-        <p class="section-desc">Test decision resilience against unexpected market changes or disruptions.</p>
-      </div>
-
-      <div class="surprise-box">
-        <div style="display: flex; flex-direction: column; gap: 10px;">
-          <label for="surprise_input" style="color: #888; font-size: 11px; text-transform: uppercase;">
-            Inject Surprise Market Event:
-          </label>
-          <textarea id="surprise_input" rows="4" placeholder="Enter the surprise event (e.g. competitor launched, budget cut 40%)..." disabled></textarea>
-        </div>
-
-        <button class="btn" id="run_surprise_btn" disabled>
-          <span>INJECT SURPRISE</span>
-          <span>&rarr;</span>
-        </button>
-
-        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px;">
-          <div style="color: #ffd600; font-size: 11px; font-weight: 700; text-transform: uppercase;">
-            Adaptive CEO Strategy Directive:
-          </div>
-          <div class="revised-display" id="revised_decision_display">
-            <span style="color: #444; font-style: italic;">No surprise event injected yet. Deploy initial swarm first.</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- PAGE 5: Execution log -->
-    <section class="page-section" id="page5">
-      <div class="section-header">
-        <h2 class="section-title">Execution log // REALTIME SWARM TRACE</h2>
-        <p class="section-desc">Live state transition events and agent task execution log.</p>
-      </div>
-
-      <div class="terminal-container" id="trace_log_container">
-        <div class="log-line">
-          <span class="log-ts">[00:00:00]</span>
-          <span class="log-content" style="color: #555;">[SYSTEM] Swarm node initialized. Awaiting user dispatch...</span>
-        </div>
-      </div>
-    </section>
-
-  </main>
+  </div>
 
   <script src="/assets/boardroom.js"></script>
 </body>
