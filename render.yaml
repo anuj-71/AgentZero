@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: agentzero
+    name: boardroom-zero
     runtime: python
     plan: free
     branch: main
