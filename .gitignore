@@ -38,3 +38,7 @@ env/
 *.swo
 .DS_Store
 Thumbs.db
+
+.env.*
+!.env.example
+/data/testcases_report.json

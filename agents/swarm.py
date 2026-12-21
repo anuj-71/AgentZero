@@ -2,11 +2,14 @@ import os
 import re
 import sys
 import operator
-import warnings
 from typing import TypedDict, Annotated
 from dotenv import load_dotenv
-from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.graph import StateGraph, START, END
+
+if __package__:
+    from .gemini import generate_text
+else:
+    from gemini import generate_text
 
 if sys.platform == "win32":
     try:
@@ -15,49 +18,14 @@ if sys.platform == "win32":
     except Exception:
         pass
 
-warnings.filterwarnings("ignore", category=UserWarning, module="langchain_google_genai")
-
 load_dotenv()
-
-model_name = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
-
-
-def _get_api_keys() -> list[str]:
-    raw_keys = [
-        os.getenv("GOOGLE_API_KEY"),
-        os.getenv("GEMINI_API_KEY"),
-        os.getenv("Bckp1_API"),
-        os.getenv("GEMINI_BACKUP_KEY_1"),
-        os.getenv("Bckp2_API"),
-        os.getenv("GEMINI_BACKUP_KEY_2"),
-    ]
-    keys: list[str] = []
-    seen = set()
-    for k in raw_keys:
-        if k and k.strip() and k.strip() not in seen:
-            seen.add(k.strip())
-            keys.append(k.strip())
-    return keys
-
-
-_CURRENT_KEY_INDEX = 0
-_all_keys = _get_api_keys()
-_primary_key = _all_keys[0] if _all_keys else None
 
 DOMAIN_CONTEXT = (
     "You are operating in a financial lending domain. All decisions must include specific numbers: "
-    "INR amounts, percentages, loan counts, default rates, margins. Never give only qualitative output. "
+    "INR amounts, percentages, loan counts, default rates, margins. Use numbers from the supplied scenario. Clearly label illustrative assumptions and avoid inventing measurements. "
     "If a constraint is provided in the business problem, check it explicitly and state whether it is met or breached. "
 )
 
-research_llm = ChatGoogleGenerativeAI(model=model_name, api_key=_primary_key)
-finance_llm = ChatGoogleGenerativeAI(model=model_name, api_key=_primary_key)
-marketing_llm = ChatGoogleGenerativeAI(model=model_name, api_key=_primary_key)
-challenge_llm = ChatGoogleGenerativeAI(model=model_name, api_key=_primary_key)
-credit_risk_llm = ChatGoogleGenerativeAI(model=model_name, api_key=_primary_key)
-compliance_llm = ChatGoogleGenerativeAI(model=model_name, api_key=_primary_key)
-ceo_llm = ChatGoogleGenerativeAI(model=model_name, api_key=_primary_key)
-surprise_llm = ChatGoogleGenerativeAI(model=model_name, api_key=_primary_key)
 
 
 def take_last(current: str, new: str) -> str:
@@ -88,44 +56,9 @@ def _clean(text: str) -> str:
     return text.strip()
 
 
-def _call_llm(llm_instance: ChatGoogleGenerativeAI, system_prompt: str, user_content: str, agent_name: str = "Agent") -> str:
-    global _CURRENT_KEY_INDEX
-    keys = _get_api_keys()
-    if not keys:
-        return f"[AGENT ERROR] {agent_name} failed: No Gemini API keys found in environment."
-
-    messages = [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": user_content},
-    ]
-
-    last_error = ""
-    for attempt in range(len(keys)):
-        idx = (_CURRENT_KEY_INDEX + attempt) % len(keys)
-        active_key = keys[idx]
-        try:
-            active_llm = ChatGoogleGenerativeAI(model=model_name, api_key=active_key)
-            response = active_llm.invoke(messages)
-            _CURRENT_KEY_INDEX = idx
-            content = response.content
-            if isinstance(content, str):
-                raw_text = content.strip()
-            elif isinstance(content, list):
-                parts = []
-                for part in content:
-                    if isinstance(part, dict) and "text" in part:
-                        parts.append(part["text"])
-                    elif isinstance(part, str):
-                        parts.append(part)
-                raw_text = "".join(parts).strip()
-            else:
-                raw_text = str(content).strip()
-            return _clean(raw_text)
-        except Exception as e:
-            last_error = str(e)
-            continue
-
-    return f"[AGENT ERROR] {agent_name} failed across all {len(keys)} API keys: {last_error}. Proceeding with available data."
+def _call_llm(system_prompt: str, user_content: str, agent_name: str = "Agent") -> str:
+    output_tokens = 2048 if "CEO" in agent_name else 1280
+    return _clean(generate_text(system_prompt, user_content, agent_name, output_tokens=output_tokens))
 
 
 def _parse_kpis(ceo_text: str) -> list[str]:
@@ -154,7 +87,7 @@ def research_agent(state: SwarmState) -> dict:
         "End your output with: FINDINGS FORWARDED TO: Finance Agent, Marketing Agent, Operations Agent"
     )
     user_input = state["business_problem"]
-    output = _call_llm(research_llm, system_prompt, user_input, "Research Agent")
+    output = _call_llm(system_prompt, user_input, "Research Agent")
     return {
         "research_output": output,
         "current_stage": "research",
@@ -174,7 +107,7 @@ def finance_agent(state: SwarmState) -> dict:
         f"Business Problem:\n{state['business_problem']}\n\n"
         f"Research Findings:\n{state['research_output']}"
     )
-    output = _call_llm(finance_llm, system_prompt, user_input, "Finance Agent")
+    output = _call_llm(system_prompt, user_input, "Finance Agent")
     return {
         "finance_output": output,
         "current_stage": "finance",
@@ -194,7 +127,7 @@ def marketing_agent(state: SwarmState) -> dict:
         f"Business Problem:\n{state['business_problem']}\n\n"
         f"Research Findings:\n{state['research_output']}"
     )
-    output = _call_llm(marketing_llm, system_prompt, user_input, "Marketing Agent")
+    output = _call_llm(system_prompt, user_input, "Marketing Agent")
     return {
         "marketing_output": output,
         "current_stage": "marketing",
@@ -214,7 +147,7 @@ def challenge_node(state: SwarmState) -> dict:
         f"Finance Agent recommends:\n{state['finance_output']}\n\n"
         f"Marketing Agent recommends:\n{state['marketing_output']}"
     )
-    output = _call_llm(challenge_llm, system_prompt, user_input, "Challenge Reviewer")
+    output = _call_llm(system_prompt, user_input, "Challenge Reviewer")
     return {
         "challenge_log": output,
         "current_stage": "challenge",
@@ -225,7 +158,7 @@ def challenge_node(state: SwarmState) -> dict:
 def credit_risk_agent(state: SwarmState) -> dict:
     system_prompt = (
         DOMAIN_CONTEXT +
-        "You are the Credit Risk Agent for an Indian digital lending company. Given the business problem and all department inputs, calculate: expected portfolio default rate, stress-test the portfolio under pessimistic assumptions, flag any segment where default risk exceeds limits, recommend maximum exposure per segment, and give a APPROVE or DO NOT APPROVE verdict with the specific risk threshold being breached or cleared. Always output exact numbers: percentages, INR amounts, loan counts. Never give only qualitative output."
+        "You are the Credit Risk Agent for an Indian digital lending company. Given the business problem and all department inputs, calculate: expected portfolio default rate, stress-test the portfolio under pessimistic assumptions, flag any segment where default risk exceeds limits, recommend maximum exposure per segment, and give a APPROVE or DO NOT APPROVE verdict with the specific risk threshold being breached or cleared. Always output exact numbers: percentages, INR amounts, loan counts. Use numbers from the supplied scenario. Clearly label illustrative assumptions and avoid inventing measurements."
     )
     user_input = (
         f"Business Problem:\n{state['business_problem']}\n\n"
@@ -234,7 +167,7 @@ def credit_risk_agent(state: SwarmState) -> dict:
         f"Marketing Strategy:\n{state['marketing_output']}\n\n"
         f"Challenge Review:\n{state['challenge_log']}"
     )
-    output = _call_llm(credit_risk_llm, system_prompt, user_input, "Credit Risk Agent")
+    output = _call_llm(system_prompt, user_input, "Credit Risk Agent")
     return {
         "credit_risk_output": output,
         "current_stage": "credit_risk",
@@ -254,7 +187,7 @@ def compliance_agent(state: SwarmState) -> dict:
         f"Marketing Strategy:\n{state['marketing_output']}\n\n"
         f"Credit Risk Assessment:\n{state['credit_risk_output']}"
     )
-    output = _call_llm(compliance_llm, system_prompt, user_input, "Compliance Agent")
+    output = _call_llm(system_prompt, user_input, "Compliance Agent")
     return {
         "compliance_output": output,
         "current_stage": "compliance",
@@ -286,7 +219,7 @@ def ceo_agent(state: SwarmState) -> dict:
         f"Compliance Assessment:\n{state['compliance_output']}\n\n"
         f"Conflict Review:\n{state['challenge_log']}"
     )
-    output = _call_llm(ceo_llm, system_prompt, user_input, "CEO Agent")
+    output = _call_llm(system_prompt, user_input, "CEO Agent")
     kpis = _parse_kpis(output)
     return {
         "ceo_decision": output,
@@ -312,7 +245,7 @@ def surprise_agent(state: SwarmState) -> dict:
         f"Original CEO Decision:\n{state['ceo_decision']}\n\n"
         f"Surprise Event:\n{state['surprise_input']}"
     )
-    output = _call_llm(surprise_llm, system_prompt, user_input, "Adaptive CEO Agent")
+    output = _call_llm(system_prompt, user_input, "Adaptive CEO Agent")
     return {
         "revised_decision": output,
         "current_stage": "surprise",

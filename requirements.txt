@@ -1,7 +1,6 @@
-flask
-flask-cors
-langgraph
-langchain-core
-langchain-google-genai
-python-dotenv
-requests
+Flask==3.0.3
+langgraph==1.2.11
+langchain-core==1.6.1
+python-dotenv==1.2.2
+requests==2.34.2
+waitress==3.0.2
