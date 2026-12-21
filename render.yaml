@@ -18,8 +18,5 @@ services:
         value: gemini-3.1-flash-lite
       - key: GEMINI_API_KEY
         sync: false
-      # Browser username is: agentzero
-      - key: DEPLOY_ACCESS_PASSWORD
-        sync: false
       # Optional keys (add in Render Dashboard if needed):
       # GEMINI_BACKUP_KEY_1, GEMINI_BACKUP_KEY_2, ELEVENLABS_API_KEY

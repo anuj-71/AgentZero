@@ -1,27 +1,37 @@
+from collections import defaultdict, deque
+from threading import Lock
+import os
+import time
 from flask import Flask, request, jsonify, Response
-from secrets import compare_digest
 from agents.swarm import run_swarm
 from agents.gemini import GeminiUnavailable
-import os
 import requests
 
 app = Flask(__name__, static_folder="frontend", static_url_path="")
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
 
-access_password = os.getenv("DEPLOY_ACCESS_PASSWORD")
-if os.getenv("APP_ENV") == "production" and not access_password:
-    raise RuntimeError("Set DEPLOY_ACCESS_PASSWORD before starting AgentZero in production.")
+_rate_buckets = defaultdict(deque)
+_rate_lock = Lock()
+_RATE_LIMITS = {"/api/run": (10, 60.0), "/api/tts": (20, 60.0)}
 
 
 @app.before_request
-def require_deployment_access():
-    if request.path == "/health" or not access_password:
+def enforce_rate_limit():
+    if request.method != "POST" or request.path not in _RATE_LIMITS:
         return None
-    credentials = request.authorization
-    if (credentials and credentials.type == "basic" and credentials.username == "agentzero"
-            and compare_digest((credentials.password or "").encode(), access_password.encode())):
-        return None
-    return Response("Sign in to AgentZero.", 401, {"WWW-Authenticate": 'Basic realm="AgentZero"'})
+    max_requests, window_seconds = _RATE_LIMITS[request.path]
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    client_ip = forwarded.split(",")[0].strip() if forwarded else (request.remote_addr or "unknown")
+    key = (client_ip, request.path)
+    now = time.monotonic()
+    with _rate_lock:
+        bucket = _rate_buckets[key]
+        while bucket and now - bucket[0] > window_seconds:
+            bucket.popleft()
+        if len(bucket) >= max_requests:
+            return jsonify({"error": "Too many requests. Please wait a moment and retry."}), 429
+        bucket.append(now)
+    return None
 
 
 @app.get("/health")
