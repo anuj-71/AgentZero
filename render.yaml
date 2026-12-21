@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: agentzero
+    runtime: python
+    plan: free
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: waitress-serve --listen=0.0.0.0:$PORT app:app
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: APP_ENV
+        value: production
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_FALLBACK_MODEL
+        value: gemini-3.1-flash-lite
+      - key: GEMINI_API_KEY
+        sync: false
+      # Browser username is: agentzero
+      - key: DEPLOY_ACCESS_PASSWORD
+        sync: false
+      # Optional keys (add in Render Dashboard if needed):
+      # GEMINI_BACKUP_KEY_1, GEMINI_BACKUP_KEY_2, ELEVENLABS_API_KEY
