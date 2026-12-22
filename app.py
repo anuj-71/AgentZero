@@ -15,6 +15,45 @@ _rate_buckets = defaultdict(deque)
 _rate_lock = Lock()
 _RATE_LIMITS = {"/api/run": (10, 60.0), "/api/run-stream": (10, 60.0), "/api/tts": (30, 60.0)}
 
+_DEFAULT_CORS_ORIGINS = [
+    "https://boardroom-zero-app.onrender.com",
+    "https://boardroom-zero.onrender.com",
+    "http://127.0.0.1:5000",
+    "http://localhost:5000",
+    "http://127.0.0.1:4173",
+    "http://localhost:4173",
+]
+
+
+def _allowed_cors_origins():
+    extra = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+    return set(_DEFAULT_CORS_ORIGINS + extra)
+
+
+@app.before_request
+def handle_cors_preflight():
+    if request.method == "OPTIONS":
+        origin = (request.headers.get("Origin") or "").rstrip("/")
+        if origin and origin in _allowed_cors_origins():
+            res = app.make_response(("", 204))
+            res.headers["Access-Control-Allow-Origin"] = origin
+            res.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+            res.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+            res.headers["Access-Control-Max-Age"] = "86400"
+            res.headers["Vary"] = "Origin"
+            return res
+    return None
+
+
+@app.after_request
+def add_cors_headers(response):
+    origin = (request.headers.get("Origin") or "").rstrip("/")
+    if origin and origin in _allowed_cors_origins():
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Expose-Headers"] = "X-TTS-Provider"
+        response.headers["Vary"] = "Origin"
+    return response
+
 
 @app.before_request
 def enforce_rate_limit():

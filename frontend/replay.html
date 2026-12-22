@@ -1695,7 +1695,10 @@ function speak(agentId, text, callback) {
   }
 
   // Attempt ElevenLabs Custom Voice Synthesis via /api/tts
-  fetch('/api/tts', {
+  const ttsBase = (window.location.hostname.endsWith('.onrender.com') && window.location.hostname !== 'boardroom-zero.onrender.com')
+    ? 'https://boardroom-zero.onrender.com'
+    : '';
+  fetch(`${ttsBase}/api/tts`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ agent: agentId, text: text })

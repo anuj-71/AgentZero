@@ -1,4 +1,7 @@
 (() => {
+  const API_BASE = (window.location.hostname.endsWith(".onrender.com") && window.location.hostname !== "boardroom-zero.onrender.com")
+    ? "https://boardroom-zero.onrender.com"
+    : "";
   const HISTORY_KEY = "agentzero_runs_v1";
   const MAX_HISTORY = 6;
   const PAGE_TITLES = {
@@ -75,7 +78,7 @@
   async function checkServiceHealth(retriesLeft = 4) {
     const slowTimer = setTimeout(() => setServiceState("waking", "Waking server…"), 3000);
     try {
-      const res = await fetch("/health", { cache: "no-store", signal: AbortSignal.timeout(15000) });
+      const res = await fetch(`${API_BASE}/health`, { cache: "no-store", signal: AbortSignal.timeout(15000) });
       clearTimeout(slowTimer);
       if (res.ok) {
         const health = await res.json().catch(() => ({}));
@@ -215,7 +218,7 @@
 
     if (externalTtsHealthy) {
       try {
-        const res = await fetch("/api/tts", {
+        const res = await fetch(`${API_BASE}/api/tts`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text: snippet, agent: role }),
@@ -765,7 +768,7 @@
     appendTraceLine(`[SYSTEM] Convening live boardroom: ${problem.slice(0, 120)}${problem.length > 120 ? "…" : ""}`);
 
     try {
-      const response = await fetch("/api/run-stream", {
+      const response = await fetch(`${API_BASE}/api/run-stream`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ business_problem: problem }),
@@ -845,7 +848,7 @@
     appendTraceLine(`[SURPRISE] Injecting disruption: ${surprise}`);
 
     try {
-      const response = await fetch("/api/run", {
+      const response = await fetch(`${API_BASE}/api/run`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ business_problem: currentBusinessProblem, surprise }),
