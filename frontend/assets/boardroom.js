@@ -97,19 +97,28 @@
   }
 
   function navigateToPage(pageId) {
+    let activeLabel = "Command Brief";
     document.querySelectorAll(".nav-link").forEach((button) => {
       const active = button.dataset.page === pageId;
       button.classList.toggle("active", active);
-      if (active) button.setAttribute("aria-current", "page");
-      else button.removeAttribute("aria-current");
+      if (active) {
+        button.setAttribute("aria-current", "page");
+        activeLabel = button.querySelector("span")?.textContent || activeLabel;
+      } else {
+        button.removeAttribute("aria-current");
+      }
     });
+    const crumb = $("topbar_view_label");
+    if (crumb) crumb.textContent = activeLabel;
     document.querySelectorAll(".page-section").forEach((s) => s.classList.toggle("active", s.id === pageId));
     $("sidebar").classList.remove("open");
     $("mobile_menu_btn").setAttribute("aria-expanded", "false");
     $("runs_menu").open = false;
     const title = $(pageId).querySelector("h1, h2");
-    title.tabIndex = -1;
-    title.focus({ preventScroll: true });
+    if (title) {
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+    }
     window.scrollTo(0, 0);
   }
 
@@ -346,8 +355,13 @@
       s.querySelector(".seat-state").textContent = "Waiting";
     });
     document.querySelectorAll(".arena-links line").forEach((l) => l.classList.remove("active", "done"));
+    document.querySelectorAll(".arena-links .dag-edge").forEach((e) => e.classList.remove("active", "done"));
     document.querySelectorAll(".pipeline-step").forEach((el) => el.classList.remove("active", "done"));
     $("room_progress").value = 0;
+    const arc = $("hub_progress_arc");
+    if (arc) arc.style.strokeDashoffset = "326.73";
+    const hubCount = $("hub_count_label");
+    if (hubCount) hubCount.textContent = "0 / 7";
     $("room_progress_count").textContent = "0 of 7 agents complete";
     $("caption_speaker").textContent = "Boardroom convened";
     $("caption_text").textContent = "Waiting for the first agent to report around the table…";
@@ -384,7 +398,24 @@
     const count = NODE_ORDER.filter((k) => completedNodeSet.has(k)).length;
     $("room_progress_count").textContent = `${count} of ${NODE_ORDER.length} agents complete`;
     $("room_progress").value = count;
+    const arc = $("hub_progress_arc");
+    if (arc) arc.style.strokeDashoffset = String((326.73 * (1 - count / NODE_ORDER.length)).toFixed(2));
+    const hubCount = $("hub_count_label");
+    if (hubCount) hubCount.textContent = `${count} / ${NODE_ORDER.length}`;
     $("progress_bar").style.width = `${(count / NODE_ORDER.length) * 100}%`;
+    // Update completed sequential DAG handoff edges
+    for (let i = 0; i < NODE_ORDER.length - 1; i++) {
+      const a = NODE_ORDER[i];
+      const b = NODE_ORDER[i + 1];
+      const edge = document.querySelector(`.arena-links .dag-edge[data-edge="${a}-${b}"]`);
+      if (!edge) continue;
+      if (completedNodeSet.has(a) && completedNodeSet.has(b)) {
+        edge.classList.remove("active");
+        edge.classList.add("done");
+      } else if (completedNodeSet.has(a) && !completedNodeSet.has(b)) {
+        edge.classList.add("active");
+      }
+    }
     const nextKey = NODE_ORDER.find((k) => !completedNodeSet.has(k));
     if (nextKey) {
       const nextSeat = document.querySelector(`.table-seat[data-seat="${nextKey}"]`);
@@ -1010,6 +1041,32 @@
       const open = $("sidebar").classList.toggle("open");
       if (open) $("runs_menu").open = false;
       $("mobile_menu_btn").setAttribute("aria-expanded", String(open));
+    });
+    const backdrop = $("sidebar_backdrop");
+    if (backdrop) {
+      backdrop.addEventListener("click", () => {
+        $("sidebar").classList.remove("open");
+        $("mobile_menu_btn").setAttribute("aria-expanded", "false");
+      });
+    }
+    $("business_problem").addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        event.preventDefault();
+        runBoardroom();
+      }
+    });
+    $("surprise_input").addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        event.preventDefault();
+        runSurprise();
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = (event.target?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || event.target?.isContentEditable) return;
+      const viewKeys = { "1": "page1", "2": "page_room", "3": "page2", "4": "page3", "5": "page4", "6": "page5" };
+      if (viewKeys[event.key]) navigateToPage(viewKeys[event.key]);
     });
     $("runs_menu").addEventListener("toggle", () => {
       if (!$("runs_menu").open) return;
