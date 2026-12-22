@@ -4,14 +4,6 @@
     : "";
   const HISTORY_KEY = "agentzero_runs_v1";
   const MAX_HISTORY = 6;
-  const PAGE_TITLES = {
-    page1: "Brief & Mission Control",
-    page_room: "Live Voice Boardroom",
-    page2: "Specialist Agent Analysis",
-    page3: "CEO Executive Directive",
-    page4: "Surprise Round: Stress Test",
-    page5: "Execution Trace Log",
-  };
   const NODE_ORDER = ["research", "finance", "marketing", "challenge", "credit_risk", "compliance", "ceo"];
   const ROLE_COLORS = {
     research: "dot-emerald",
@@ -44,12 +36,13 @@
   let completedNodeSet = new Set();
 
   // Voice Engine State (ElevenLabs -> automatic Browser SpeechSynthesis fallback)
-  let voiceEnabled = true;
+  let voiceEnabled = false;
   let speechSpeed = 1.0;
-  let externalTtsHealthy = true;
+  let externalTtsHealthy = false;
   let speechQueue = [];
   let isSpeaking = false;
   let activeAudio = null;
+  let playback = null;
   let activeTurnEl = null;
   let activeSeatKey = null;
 
@@ -82,7 +75,7 @@
       clearTimeout(slowTimer);
       if (res.ok) {
         const health = await res.json().catch(() => ({}));
-        elevenLabsHealthy = health.voiceConfigured === true;
+        externalTtsHealthy = health.voiceConfigured === true;
         setServiceState("online", "Server online");
         return;
       }
@@ -104,11 +97,20 @@
   }
 
   function navigateToPage(pageId) {
-    document.querySelectorAll(".nav-link").forEach((b) => b.classList.toggle("active", b.dataset.page === pageId));
+    document.querySelectorAll(".nav-link").forEach((button) => {
+      const active = button.dataset.page === pageId;
+      button.classList.toggle("active", active);
+      if (active) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    });
     document.querySelectorAll(".page-section").forEach((s) => s.classList.toggle("active", s.id === pageId));
-    $("topbar_title").textContent = PAGE_TITLES[pageId] || "AgentZero";
     $("sidebar").classList.remove("open");
     $("mobile_menu_btn").setAttribute("aria-expanded", "false");
+    $("runs_menu").open = false;
+    const title = $(pageId).querySelector("h1, h2");
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   }
 
   function setStatusChip(state, label) {
@@ -126,7 +128,7 @@
   }
 
   function updateVoiceButtons() {
-    $("voice_toggle_btn").textContent = voiceEnabled ? "Voice On" : "Voice Muted";
+    $("voice_toggle_btn").textContent = voiceEnabled ? "Voice on" : "Enable voice";
     $("voice_toggle_btn").setAttribute("aria-pressed", String(voiceEnabled));
     $("voice_replay_btn").disabled = roomTurns.length === 0;
     $("voice_skip_btn").disabled = !isSpeaking;
@@ -168,25 +170,17 @@
 
   function stopVoice(clearQueue = true) {
     if (clearQueue) speechQueue = [];
-    if (activeAudio) {
-      try {
-        activeAudio.pause();
-        activeAudio.src = "";
-      } catch {
-        // Ignore media stop issues.
-      }
-      activeAudio = null;
-    }
-    if ("speechSynthesis" in window) {
-      try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
-    }
+    playback?.abort();
+    playback = null;
     clearSpeakingHighlight();
     isSpeaking = false;
+    updateRoomActivity();
     updateVoiceButtons();
   }
 
-  function speakWithBrowserTts(text, role) {
+  function speakWithBrowserTts(text, role, signal) {
     return new Promise((resolve) => {
+      if (signal.aborted) return resolve();
       if (!("speechSynthesis" in window)) {
         updateVoicePill("muted", "Voice unavailable");
         resolve();
@@ -202,17 +196,26 @@
         const idx = Math.max(0, NODE_ORDER.indexOf(role)) % voices.length;
         utter.voice = voices[idx];
       }
-      utter.onend = () => resolve();
-      utter.onerror = () => resolve();
+      function finish() {
+        signal.removeEventListener("abort", cancel);
+        resolve();
+      }
+      function cancel() {
+        window.speechSynthesis.cancel();
+        finish();
+      }
+      signal.addEventListener("abort", cancel, { once: true });
+      utter.onend = finish;
+      utter.onerror = finish;
       try {
         window.speechSynthesis.speak(utter);
       } catch {
-        resolve();
+        finish();
       }
     });
   }
 
-  async function speakText(text, role) {
+  async function speakText(text, role, signal) {
     const snippet = summarizeForSpeech(text);
     if (!snippet) return;
 
@@ -222,34 +225,43 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text: snippet, agent: role }),
-          signal: AbortSignal.timeout(15000),
+          signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
         });
         if (res.ok && (res.headers.get("content-type") || "").includes("audio")) {
           const provider = res.headers.get("X-TTS-Provider") || "elevenlabs";
           updateVoicePill(provider, provider === "voicestudio" ? "VoiceStudio Audio" : "ElevenLabs Audio");
           const blob = await res.blob();
-          const url = URL.createObjectURL(blob);
-          await new Promise((resolve) => {
+          if (signal.aborted) return;
+          const played = await new Promise((resolve) => {
+            const url = URL.createObjectURL(blob);
             const audio = new Audio(url);
             audio.playbackRate = speechSpeed;
             activeAudio = audio;
-            audio.onended = () => { URL.revokeObjectURL(url); activeAudio = null; resolve(); };
-            audio.onerror = () => { URL.revokeObjectURL(url); activeAudio = null; resolve(); };
-            audio.play().catch(() => {
+            function finish(success) {
+              signal.removeEventListener("abort", cancel);
               URL.revokeObjectURL(url);
-              activeAudio = null;
-              speakWithBrowserTts(snippet, role).then(resolve);
-            });
+              if (activeAudio === audio) activeAudio = null;
+              resolve(success);
+            }
+            function cancel() {
+              audio.pause();
+              finish(false);
+            }
+            signal.addEventListener("abort", cancel, { once: true });
+            audio.onended = () => finish(true);
+            audio.onerror = () => finish(false);
+            audio.play().catch(() => finish(false));
           });
-          return;
+          if (played || signal.aborted) return;
         }
         externalTtsHealthy = false;
       } catch {
+        if (signal.aborted) return;
         externalTtsHealthy = false;
       }
     }
 
-    await speakWithBrowserTts(snippet, role);
+    await speakWithBrowserTts(snippet, role, signal);
   }
 
   function enqueueSpeech(item) {
@@ -261,9 +273,11 @@
 
   async function drainSpeechQueue() {
     if (isSpeaking || speechQueue.length === 0) return;
+    const controller = new AbortController();
+    playback = controller;
     isSpeaking = true;
     updateVoiceButtons();
-    while (speechQueue.length > 0 && voiceEnabled) {
+    while (!controller.signal.aborted && speechQueue.length > 0 && voiceEnabled) {
       const next = speechQueue.shift();
       clearSpeakingHighlight();
       activeSeatKey = next.role === "surprise" ? "ceo" : next.role;
@@ -281,35 +295,69 @@
       if (next.el) {
         activeTurnEl = next.el;
         next.el.classList.add("speaking");
-        next.el.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
       updateVoiceButtons();
-      await speakText(next.summary || next.text, next.role);
+      await speakText(next.summary || next.text, next.role, controller.signal);
     }
+    if (controller.signal.aborted) return;
+    playback = null;
     clearSpeakingHighlight();
     isSpeaking = false;
-    $("room_table_speaker").textContent = completedNodeSet.size >= 7 ? "Decision issued" : "Waiting for next turn";
+    updateRoomActivity();
     updateVoiceButtons();
   }
 
   // ---------- Seats & Pipeline ----------
+  function updateRoomActivity() {
+    const room = $("page_room");
+    const current = room.querySelector(".table-seat.working strong");
+    const labels = { ready: "Convene a brief to start", complete: "Decision issued", failed: "Session interrupted", saved: "From recent runs" };
+    $("room_table_speaker").textContent = labels[room.dataset.session]
+      || (current ? `${current.textContent} is preparing a report` : "Finalizing the decision");
+  }
+
+  function setRoomSession(phase, problem) {
+    $("page_room").dataset.session = phase;
+    $("room_stage_kicker").textContent = { running: "In session", complete: "Complete", failed: "Interrupted", saved: "Saved session" }[phase];
+    $("room_brief_btn").hidden = phase === "running" || phase === "complete" || phase === "saved";
+    $("room_decision_btn").hidden = phase !== "complete" && phase !== "saved";
+    $("room_error").hidden = phase !== "failed";
+    if (problem !== undefined) {
+      $("session_problem").textContent = problem;
+      $("session_brief_summary").textContent = problem;
+      $("session_brief").hidden = false;
+      $("session_brief").open = false;
+      $("room_intro").hidden = true;
+    }
+    updateRoomActivity();
+  }
+
+  function updateTranscriptPosition() {
+    const feed = $("room_feed");
+    $("jump_latest_btn").hidden = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 32;
+  }
+
   function resetRoomSeats() {
     completedNodeSet.clear();
     roomTurns = [];
     document.querySelectorAll(".table-seat").forEach((s) => {
       s.classList.remove("working", "done", "speaking");
+      s.disabled = true;
       s.querySelector(".seat-state").textContent = "Waiting";
     });
     document.querySelectorAll(".arena-links line").forEach((l) => l.classList.remove("active", "done"));
     document.querySelectorAll(".pipeline-step").forEach((el) => el.classList.remove("active", "done"));
-    $("room_stage_kicker").textContent = "LIVE SESSION";
-    $("room_progress_count").textContent = "0 / 7 complete";
-    $("room_table_speaker").textContent = "Research starting…";
+    $("room_progress").value = 0;
+    $("room_progress_count").textContent = "0 of 7 agents complete";
     $("caption_speaker").textContent = "Boardroom convened";
     $("caption_text").textContent = "Waiting for the first agent to report around the table…";
     $("transcript_turn_count").textContent = "0 turns";
-    const feed = $("room_feed");
-    feed.replaceChildren();
+    $("room_feed").querySelectorAll(".feed-turn").forEach((turn) => turn.remove());
+    $("transcript_empty").hidden = false;
+    $("transcript_empty").querySelector("strong").textContent = "Waiting for the first report";
+    $("transcript_empty").querySelector("p").textContent = "Research opens the session.";
+    $("transcript_jump").hidden = true;
+    $("jump_latest_btn").hidden = true;
     updateVoiceButtons();
   }
 
@@ -320,6 +368,7 @@
     if (seat) {
       seat.classList.remove("working");
       seat.classList.add("done");
+      seat.disabled = false;
       if (!seat.classList.contains("speaking")) seat.querySelector(".seat-state").textContent = "Done";
     }
     const link = document.querySelector(`.arena-links line[data-link="${key}"]`);
@@ -333,9 +382,9 @@
       pipe.classList.add("done");
     }
     const count = NODE_ORDER.filter((k) => completedNodeSet.has(k)).length;
-    $("room_progress_count").textContent = `${count} / 7 complete`;
-    $("room_stage_kicker").textContent = count >= 7 ? "COMPLETE" : "DELIBERATING";
-    $("progress_bar").style.width = `${Math.max(10, Math.round((count / 7) * 100))}%`;
+    $("room_progress_count").textContent = `${count} of ${NODE_ORDER.length} agents complete`;
+    $("room_progress").value = count;
+    $("progress_bar").style.width = `${(count / NODE_ORDER.length) * 100}%`;
     const nextKey = NODE_ORDER.find((k) => !completedNodeSet.has(k));
     if (nextKey) {
       const nextSeat = document.querySelector(`.table-seat[data-seat="${nextKey}"]`);
@@ -349,17 +398,20 @@
       if (nextPipe) nextPipe.classList.add("active");
       $("progress_label").textContent = `Running ${nextPipe?.querySelector("strong")?.textContent || nextKey}…`;
     }
+    if (!isSpeaking) updateRoomActivity();
   }
 
   function appendRoomTurn({ role, label, summary, text, autoSpeak = true }) {
     const feed = $("room_feed");
-    const empty = feed.querySelector(".log-empty");
-    if (empty) empty.remove();
+    const following = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 32
+      && !feed.querySelector("details[open]");
+    $("transcript_empty").hidden = true;
 
     const brief = summary || summarizeForSpeech(text);
     const turnEl = document.createElement("article");
     turnEl.className = "feed-turn";
     turnEl.dataset.role = role;
+    turnEl.tabIndex = -1;
 
     const head = document.createElement("div");
     head.className = "feed-turn-head";
@@ -378,7 +430,8 @@
     const listen = document.createElement("button");
     listen.type = "button";
     listen.className = "icon-copy-btn";
-    listen.textContent = "Speak";
+    listen.textContent = "Listen";
+    listen.setAttribute("aria-label", `Listen to ${label}`);
     listen.addEventListener("click", () => {
       stopVoice(true);
       if (!voiceEnabled) {
@@ -407,7 +460,9 @@
 
     turnEl.append(head, briefEl, details);
     feed.appendChild(turnEl);
-    feed.scrollTop = feed.scrollHeight;
+    if (following) feed.scrollTop = feed.scrollHeight;
+    updateTranscriptPosition();
+    $("transcript_jump").hidden = false;
 
     const record = { role, label, summary: brief, text, el: turnEl };
     roomTurns.push(record);
@@ -461,6 +516,7 @@
     const now = new Date().toTimeString().split(" ")[0];
     logEntries.push({ ts: now, text: String(entry), cat: classifyLog(String(entry)) });
     $("badge_logs").textContent = String(logEntries.length);
+    $("badge_logs").hidden = logEntries.length === 0;
     renderLogs();
   }
 
@@ -655,6 +711,8 @@
       if (data.revised_decision) {
         appendRoomTurn({ role: "surprise", label: "Adaptive CEO", text: data.revised_decision, autoSpeak: false });
       }
+      setRoomSession("saved", problem);
+      setStatusChip("done", "Saved session");
     }
   }
 
@@ -704,6 +762,10 @@
       tm.textContent = item.time;
       btn.append(t, tm);
       btn.addEventListener("click", () => {
+        if ($("run_swarm_btn").disabled || $("run_surprise_btn").textContent === "Adapting…") {
+          showToast("Wait for the current session to finish.");
+          return;
+        }
         $("business_problem").value = item.problem;
         $("problem_chars").textContent = `${item.problem.length} chars`;
         populateSession(item.problem, item.data, true);
@@ -740,6 +802,7 @@
 
   // ---------- Run Live Streaming Boardroom ----------
   async function runBoardroom() {
+    if ($("run_swarm_btn").disabled || $("run_surprise_btn").textContent === "Adapting…") return;
     const problem = $("business_problem").value.trim();
     if (!problem) {
       $("brief_error_text").textContent = "Enter a business problem before convening the boardroom.";
@@ -765,6 +828,7 @@
     }
     const firstLink = document.querySelector('.arena-links line[data-link="research"]');
     if (firstLink) firstLink.classList.add("active");
+    setRoomSession("running", problem);
     appendTraceLine(`[SYSTEM] Convening live boardroom: ${problem.slice(0, 120)}${problem.length > 120 ? "…" : ""}`);
 
     try {
@@ -810,6 +874,7 @@
       saveRun(problem, finalPayload);
       stopTimer();
       setStatusChip("done", "Decision issued");
+      setRoomSession("complete");
       showToast("Boardroom complete: CEO directive issued.", "success");
     } catch (err) {
       stopTimer();
@@ -818,6 +883,15 @@
         : err?.message || "Boardroom run failed.";
       $("brief_error_text").textContent = msg;
       $("brief_error").hidden = false;
+      $("room_error_text").textContent = msg;
+      setRoomSession("failed");
+      $("page_room").querySelectorAll(".table-seat.working").forEach((seat) => {
+        seat.classList.remove("working");
+        seat.querySelector(".seat-state").textContent = "Interrupted";
+      });
+      $("page_room").querySelectorAll(".arena-links line.active:not(.done)").forEach((link) => link.classList.remove("active"));
+      $("transcript_empty").querySelector("strong").textContent = "Session interrupted";
+      $("transcript_empty").querySelector("p").textContent = "Return to the brief to retry.";
       setStatusChip("error", "Run failed");
       appendTraceLine(`[ERROR] ${msg}`);
       showToast(msg, "error");
@@ -924,13 +998,41 @@
     document.querySelectorAll(".nav-link").forEach((btn) =>
       btn.addEventListener("click", () => navigateToPage(btn.dataset.page))
     );
-    document.querySelectorAll("[data-goto-page]").forEach((btn) =>
-      btn.addEventListener("click", () => navigateToPage(btn.dataset.gotoPage))
-    );
+    document.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-goto-page]");
+      if (!button) return;
+      if (button.tagName === "A" && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
+      event.preventDefault();
+      navigateToPage(button.dataset.gotoPage);
+    });
 
     $("mobile_menu_btn").addEventListener("click", () => {
       const open = $("sidebar").classList.toggle("open");
+      if (open) $("runs_menu").open = false;
       $("mobile_menu_btn").setAttribute("aria-expanded", String(open));
+    });
+    $("runs_menu").addEventListener("toggle", () => {
+      if (!$("runs_menu").open) return;
+      $("sidebar").classList.remove("open");
+      $("mobile_menu_btn").setAttribute("aria-expanded", "false");
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      if ($("sidebar").classList.contains("open")) {
+        $("sidebar").classList.remove("open");
+        $("mobile_menu_btn").setAttribute("aria-expanded", "false");
+        $("mobile_menu_btn").focus();
+      } else if ($("runs_menu").open) {
+        $("runs_menu").open = false;
+        $("runs_menu").querySelector("summary").focus();
+      }
+    });
+    $("room_feed").addEventListener("scroll", updateTranscriptPosition);
+    $("jump_latest_btn").addEventListener("click", () => {
+      const feed = $("room_feed");
+      feed.scrollTop = feed.scrollHeight;
+      feed.focus({ preventScroll: true });
+      updateTranscriptPosition();
     });
 
     $("business_problem").addEventListener("input", () => {
@@ -974,6 +1076,7 @@
     $("voice_speed_btn").addEventListener("click", () => {
       speechSpeed = speechSpeed === 1.0 ? 1.5 : speechSpeed === 1.5 ? 2.0 : 1.0;
       $("voice_speed_btn").textContent = `${speechSpeed}×`;
+      $("voice_speed_btn").setAttribute("aria-label", `Speech speed: ${speechSpeed}×`);
       if (activeAudio) activeAudio.playbackRate = speechSpeed;
     });
 
@@ -984,10 +1087,11 @@
         if (!turn) return;
         const details = turn.el.querySelector("details");
         if (details) details.open = true;
-        turn.el.scrollIntoView({ behavior: "smooth", block: "center" });
-        stopVoice(true);
-        if (!voiceEnabled) voiceEnabled = true;
-        enqueueSpeech(turn);
+        if (window.matchMedia("(max-width: 880px)").matches) {
+          $("transcript_title").scrollIntoView({ block: "start" });
+        }
+        $("room_feed").scrollTop = turn.el.offsetTop - $("room_feed").offsetTop;
+        turn.el.focus({ preventScroll: true });
       });
     });
 

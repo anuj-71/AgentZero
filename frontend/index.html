@@ -4,38 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AgentZero: Autonomous Strategy Boardroom</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Crect x='8' y='8' width='6' height='6' rx='1' fill='%23fff'/%3E%3Crect x='18' y='8' width='6' height='6' rx='1' fill='%23fff'/%3E%3Crect x='18' y='18' width='6' height='6' rx='1' fill='%23fff'/%3E%3Cpath d='M11 14v4a3 3 0 0 0 3 3h4' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23295a42'/%3E%3Crect x='8' y='8' width='6' height='6' rx='1' fill='%23fff'/%3E%3Crect x='18' y='8' width='6' height='6' rx='1' fill='%23fff'/%3E%3Crect x='18' y='18' width='6' height='6' rx='1' fill='%23fff'/%3E%3Cpath d='M11 14v4a3 3 0 0 0 3 3h4' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E" />
   <meta name="description" content="LangGraph multi-agent executive boardroom covering research, finance, marketing, conflict review, credit risk, compliance, and adaptive CEO synthesis." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
-  <link rel="stylesheet" href="/assets/boardroom.css" />
+  <link rel="stylesheet" href="/assets/boardroom.css?v=2" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Sidebar -->
-    <aside class="sidebar" id="sidebar" aria-label="Boardroom navigation">
-      <div class="sidebar-top">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="7" height="7" rx="1.5"/>
-              <rect x="14" y="3" width="7" height="7" rx="1.5"/>
-              <rect x="14" y="14" width="7" height="7" rx="1.5"/>
-              <path d="M6.5 10v4a3.5 3.5 0 0 0 3.5 3.5h4"/>
-            </svg>
-          </span>
-          <div class="brand-text">
-            <strong>AgentZero</strong>
-            <span>Strategy Boardroom</span>
-          </div>
-        </div>
-
-        <nav class="nav-list" aria-label="Workspace views">
-          <button type="button" class="nav-link active" data-page="page1" id="nav_page1">
+    <header class="topbar">
+      <a class="brand" href="/" data-goto-page="page1">AgentZero<span class="brand-period" aria-hidden="true">.</span></a>
+        <nav class="nav-list" id="sidebar" aria-label="Workspace views">
+          <button type="button" class="nav-link active" data-page="page1" id="nav_page1" aria-current="page">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-            <span>Brief</span>
+            <span>Strategy Brief</span>
           </button>
           <button type="button" class="nav-link" data-page="page_room" id="nav_page_room">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
@@ -60,10 +44,18 @@
           <button type="button" class="nav-link" data-page="page5" id="nav_page5">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
             <span>Execution Log</span>
-            <span class="nav-badge" id="badge_logs">0</span>
+            <span class="nav-badge" id="badge_logs" hidden>0</span>
           </button>
         </nav>
-
+      <div class="topbar-right">
+          <span class="status-chip" id="status_bar" role="status" aria-live="polite">
+            <span class="status-dot"></span>
+            <span id="status_text">Ready</span>
+            <span class="elapsed-tag" id="elapsed_tag" hidden>0s</span>
+          </span>
+        <details class="runs-menu" id="runs_menu">
+          <summary>Runs</summary>
+          <div class="runs-popover">
         <div class="history-section">
           <div class="history-header">
             <span>Recent Runs</span>
@@ -73,8 +65,6 @@
             <p class="history-empty">Completed sessions appear here.</p>
           </div>
         </div>
-      </div>
-
       <div class="sidebar-footer">
         <div class="service-pill" id="service_pill" data-state="checking" role="status">
           <span class="service-dot"></span>
@@ -82,67 +72,48 @@
         </div>
         <a class="replay-link" href="./replay.html">Scripted replay ↗</a>
       </div>
-    </aside>
-
-    <!-- Main Content -->
-    <div class="main-wrap">
-      <!-- Top Bar -->
-      <header class="topbar">
-        <div class="topbar-left">
-          <button type="button" class="mobile-menu-btn" id="mobile_menu_btn" aria-label="Toggle navigation" aria-expanded="false">
+          </div>
+        </details>
+          <button type="button" class="mobile-menu-btn" id="mobile_menu_btn" aria-label="Toggle workspace navigation" aria-expanded="false" aria-controls="sidebar">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
-          <span class="breadcrumb" id="topbar_title">Brief &amp; Mission Control</span>
-        </div>
-        <div class="topbar-right">
-          <span class="status-chip" id="status_bar" role="status" aria-live="polite">
-            <span class="status-dot"></span>
-            <span id="status_text">Ready</span>
-            <span class="elapsed-tag" id="elapsed_tag" hidden>0s</span>
-          </span>
-        </div>
-      </header>
+      </div>
+    </header>
 
       <div id="toast_region" class="toast-region" aria-live="polite"></div>
 
       <div id="cold_start_banner" class="banner banner-warn" role="status" hidden>
         <span class="spinner" aria-hidden="true"></span>
-        <span>Waking AgentZero on Render Free (typically 30–55s). Requests will proceed automatically.</span>
+        <span>The server is waking up. You can prepare a brief while it starts.</span>
       </div>
 
-      <main class="main-content">
+      <main class="main-content" id="workspace">
         <!-- PAGE 1: BRIEF -->
-        <section class="page-section active" id="page1">
-          <div class="page-head">
+        <section class="page-section active" id="page1" aria-labelledby="brief_title">
+          <div class="brief-hero">
             <div>
-              <p class="eyebrow">LangGraph Multi-Agent Orchestration</p>
-              <h1>Put a strategic decision before the board.</h1>
-              <p class="page-desc">Seven specialist agents evaluate constraints, surface inter-department conflicts, stress-test credit risk and RBI compliance, and issue a structured CEO directive.</p>
+              <h1 id="brief_title" tabindex="-1">Bring a decision<br />to the board.</h1>
+              <p>Give seven specialist agents a decision to work through. Follow the trade-offs live and leave with a CEO directive.</p>
             </div>
+            <div class="brief-illustration" aria-hidden="true"><div class="illustration-table"><i></i><i></i><i></i><i></i><i></i></div></div>
           </div>
 
           <div class="brief-grid">
             <div class="panel composer-card">
+              <h2>Strategy brief</h2>
               <div class="card-head-row">
-                <label for="business_problem" class="field-label">Business Problem &amp; Constraints</label>
+                <label for="business_problem" class="field-label">Decision and constraints</label>
                 <span class="mono-dim" id="problem_chars">0 chars</span>
               </div>
 
               <textarea
                 id="business_problem"
                 rows="6"
-                placeholder="Describe the business problem, budget, constraints, and decision options (e.g. INR 10,000 budget, ≤19% interest rate, ≤2% churn)…"
+                placeholder="What should the board decide? Include the options, budget, constraints, and what success looks like."
               ></textarea>
 
-              <div class="preset-row" aria-label="Example briefs">
-                <span class="preset-label">Presets:</span>
-                <button type="button" class="preset-chip" data-preset="A small digital lender has a budget of INR 10,000 to increase monthly loan processing capacity from 100 to 120 loans while keeping customer interest rate at or below 19% per year and churn below 2%. Compare documentation automation (INR 8,000) vs staff training (INR 12,000).">Loan capacity (INR 10k)</button>
-                <button type="button" class="preset-chip" data-preset="An Indian NBFC wants to allocate INR 50,00,000 across salaried personal loans (max 16% APR, 2.5% expected default) and micro-merchant credit (max 19% APR, 6.2% expected default). No segment can exceed 70% of capital.">Capital allocation (RBI)</button>
-                <button type="button" class="preset-chip" data-preset="A fintech lender has 5,000 active borrowers with a 3.8% default rate and wants to cut defaults under 3.0% within 90 days using a INR 2,50,000 retention budget without raising rates above 19%.">Default reduction plan</button>
-              </div>
-
               <div class="composer-footer">
-                <span class="hint-text">Typical live run: 35–60s across sequential agents</span>
+                <span class="hint-text">Reports appear in the live transcript as agents finish.</span>
                 <div class="action-group">
                   <button type="button" class="btn btn-ghost" id="clear_problem_btn">Clear</button>
                   <button type="button" class="btn btn-primary" id="run_swarm_btn">
@@ -165,13 +136,21 @@
                   <span class="mono-dim" id="progress_elapsed">0s</span>
                 </div>
                 <div class="progress-track"><div class="progress-bar" id="progress_bar"></div></div>
-                <p class="progress-note">Agents run sequentially on live Gemini models with automatic failover across backup keys.</p>
+                <p class="progress-note">Follow each report in the live boardroom.</p>
               </div>
             </div>
 
             <!-- Pipeline Overview -->
-            <aside class="panel pipeline-card" aria-label="Agent pipeline">
-              <h2>Execution Pipeline</h2>
+            <aside class="brief-aside" aria-label="Brief examples and agent roster">
+              <section class="example-panel">
+                <h2>Example scenarios</h2>
+                <p>Start with a brief and edit it to fit.</p>
+                <button type="button" class="preset-chip" data-preset="A small digital lender has a budget of INR 10,000 to increase monthly loan processing capacity from 100 to 120 loans while keeping customer interest rate at or below 19% per year and churn below 2%. Compare documentation automation (INR 8,000) vs staff training (INR 12,000)."><span><strong>Loan processing capacity</strong><small>Compare document automation with staff training.</small></span><span aria-hidden="true">↗</span></button>
+                <button type="button" class="preset-chip" data-preset="An Indian NBFC wants to allocate INR 50,00,000 across salaried personal loans (max 16% APR, 2.5% expected default) and micro-merchant credit (max 19% APR, 6.2% expected default). No segment can exceed 70% of capital."><span><strong>Capital allocation</strong><small>Split a lending budget across two segments.</small></span><span aria-hidden="true">↗</span></button>
+                <button type="button" class="preset-chip" data-preset="A fintech lender has 5,000 active borrowers with a 3.8% default rate and wants to cut defaults under 3.0% within 90 days using a INR 2,50,000 retention budget without raising rates above 19%."><span><strong>Default reduction</strong><small>Lower defaults within a 90-day budget.</small></span><span aria-hidden="true">↗</span></button>
+              </section>
+              <details class="pipeline-card">
+                <summary>Meet the seven agents</summary>
               <ol class="pipeline-list" id="pipeline_list">
                 <li class="pipeline-step" data-node="research">
                   <span class="node-marker">01</span>
@@ -212,7 +191,7 @@
                   <span class="node-marker">06</span>
                   <div>
                     <strong>Compliance Agent</strong>
-                    <p>RBI rules, 19% rate cap &amp; concentration checks.</p>
+                    <p>Applicable lending rules, rate limits and concentration checks.</p>
                   </div>
                 </li>
                 <li class="pipeline-step" data-node="ceo">
@@ -223,109 +202,109 @@
                   </div>
                 </li>
               </ol>
+              </details>
             </aside>
           </div>
         </section>
 
-        <!-- PAGE: LIVE ROUND-TABLE CONFERENCE ROOM -->
-        <section class="page-section" id="page_room">
-          <div class="page-head page-head-row">
-            <div>
-              <p class="eyebrow">Live Round-Table Session</p>
-              <h2>Executive Conference Room</h2>
-              <p class="page-desc">Agents speak their concise key takeaway live around the table. Open any turn in the transcript to read the full report.</p>
+        <!-- Live session -->
+        <section class="page-section" id="page_room" data-session="ready" aria-labelledby="room_title">
+          <div class="session-heading">
+            <div class="session-context">
+              <h2 id="room_title" tabindex="-1">Live boardroom</h2>
+              <details class="session-brief" id="session_brief" hidden>
+                <summary><span class="session-brief-label">Session brief</span><span id="session_brief_summary"></span></summary>
+                <p id="session_problem"></p>
+              </details>
+              <p class="page-desc" id="room_intro">Follow the seven agents and open each report as it arrives.</p>
             </div>
-            <div class="voice-controls">
-              <span class="voice-engine-pill" id="voice_engine_pill" data-engine="elevenlabs">Voice: Ready</span>
-              <button type="button" class="btn btn-secondary btn-sm" id="voice_toggle_btn" aria-pressed="true">Voice On</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="voice_speed_btn" title="Speech speed">1×</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="voice_replay_btn" disabled>Replay</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="voice_skip_btn" disabled>Skip</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="voice_stop_btn" disabled>Stop</button>
+            <div class="session-actions">
+              <button type="button" class="btn btn-primary" data-goto-page="page1" id="room_brief_btn">Write a brief</button>
+              <button type="button" class="btn btn-primary" data-goto-page="page3" id="room_decision_btn" hidden>Read CEO decision →</button>
+              <a class="btn btn-secondary transcript-jump" href="#transcript_title" id="transcript_jump" hidden>Jump to transcript ↓</a>
             </div>
           </div>
-
+          <div class="inline-error" id="room_error" role="alert" hidden>
+            <span id="room_error_text"></span>
+            <button type="button" class="btn btn-sm btn-secondary" data-goto-page="page1">Back to brief</button>
+          </div>
           <div class="conference-layout">
-            <!-- Left: Round-Table Visual Arena -->
-            <div class="panel roundtable-arena">
-              <div class="arena-grid-bg" aria-hidden="true"></div>
+            <div class="stage-column">
+              <section class="panel roundtable-arena" aria-labelledby="stage_title">
+                <div class="stage-header">
+                  <h3 id="stage_title">The boardroom</h3>
+                  <span class="table-kicker" id="room_stage_kicker">Ready</span>
+                </div>
+                <div class="seat-map">
               <svg class="arena-links" id="arena_links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                 <line data-link="ceo" x1="50" y1="16" x2="50" y2="50" />
-                <line data-link="research" x1="17" y1="29" x2="50" y2="50" />
-                <line data-link="finance" x1="83" y1="29" x2="50" y2="50" />
-                <line data-link="marketing" x1="14" y1="62" x2="50" y2="50" />
-                <line data-link="challenge" x1="86" y1="62" x2="50" y2="50" />
+                <line data-link="research" x1="21" y1="29" x2="50" y2="50" />
+                <line data-link="finance" x1="79" y1="29" x2="50" y2="50" />
+                <line data-link="marketing" x1="16" y1="62" x2="50" y2="50" />
+                <line data-link="challenge" x1="84" y1="62" x2="50" y2="50" />
                 <line data-link="credit_risk" x1="30" y1="84" x2="50" y2="50" />
                 <line data-link="compliance" x1="70" y1="84" x2="50" y2="50" />
               </svg>
-
-              <!-- Center Oval Conference Table -->
-              <div class="oval-table">
-                <span class="table-kicker" id="room_stage_kicker">STAND BY</span>
-                <strong class="table-status" id="room_progress_count">0 / 7 complete</strong>
-                <span class="table-sub" id="room_table_speaker">Convene a brief to start</span>
-              </div>
-
-              <!-- Radial Seats -->
-              <button type="button" class="table-seat pos-ceo" data-seat="ceo">
-                <span class="seat-avatar dot-bg-indigo">CEO</span>
-                <span class="seat-meta"><strong>CEO</strong><small class="seat-state">Idle</small></span>
-                <span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span>
-              </button>
-
-              <button type="button" class="table-seat pos-research" data-seat="research">
-                <span class="seat-avatar dot-bg-emerald">RS</span>
+                  <div class="oval-table" aria-hidden="true"><strong>AgentZero<span>.</span></strong><small>Strategy boardroom</small></div>
+              <button type="button" class="table-seat pos-research" data-seat="research" disabled>
+                <span class="seat-avatar">RS</span>
                 <span class="seat-meta"><strong>Research</strong><small class="seat-state">Idle</small></span>
-                <span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span>
               </button>
-
-              <button type="button" class="table-seat pos-finance" data-seat="finance">
-                <span class="seat-avatar dot-bg-blue">FN</span>
+              <button type="button" class="table-seat pos-finance" data-seat="finance" disabled>
+                <span class="seat-avatar">FN</span>
                 <span class="seat-meta"><strong>Finance</strong><small class="seat-state">Idle</small></span>
-                <span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span>
               </button>
-
-              <button type="button" class="table-seat pos-marketing" data-seat="marketing">
-                <span class="seat-avatar dot-bg-violet">MK</span>
+              <button type="button" class="table-seat pos-marketing" data-seat="marketing" disabled>
+                <span class="seat-avatar">MK</span>
                 <span class="seat-meta"><strong>Marketing</strong><small class="seat-state">Idle</small></span>
-                <span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span>
               </button>
-
-              <button type="button" class="table-seat pos-challenge" data-seat="challenge">
-                <span class="seat-avatar dot-bg-rose">CF</span>
-                <span class="seat-meta"><strong>Conflict</strong><small class="seat-state">Idle</small></span>
-                <span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span>
+              <button type="button" class="table-seat pos-challenge" data-seat="challenge" disabled>
+                <span class="seat-avatar">CF</span>
+                <span class="seat-meta"><strong>Conflict review</strong><small class="seat-state">Idle</small></span>
               </button>
-
-              <button type="button" class="table-seat pos-credit_risk" data-seat="credit_risk">
-                <span class="seat-avatar dot-bg-amber">CR</span>
+              <button type="button" class="table-seat pos-credit_risk" data-seat="credit_risk" disabled>
+                <span class="seat-avatar">CR</span>
                 <span class="seat-meta"><strong>Credit Risk</strong><small class="seat-state">Idle</small></span>
-                <span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span>
               </button>
-
-              <button type="button" class="table-seat pos-compliance" data-seat="compliance">
-                <span class="seat-avatar dot-bg-cyan">CP</span>
+              <button type="button" class="table-seat pos-compliance" data-seat="compliance" disabled>
+                <span class="seat-avatar">CP</span>
                 <span class="seat-meta"><strong>Compliance</strong><small class="seat-state">Idle</small></span>
-                <span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span>
               </button>
-
-              <!-- To-the-point live spoken caption -->
-              <div class="live-caption-bar" id="live_caption_bar">
-                <span class="caption-speaker" id="caption_speaker">Boardroom ready</span>
-                <p class="caption-text" id="caption_text">Each agent delivers a brief spoken takeaway here while the full report streams into the transcript.</p>
+              <button type="button" class="table-seat pos-ceo" data-seat="ceo" disabled>
+                <span class="seat-avatar">CEO</span>
+                <span class="seat-meta"><strong>CEO</strong><small class="seat-state">Idle</small></span>
+              </button>
+                </div>
+                <div class="stage-progress">
+                  <div><strong id="room_progress_count">0 of 7 agents complete</strong><p id="room_table_speaker">Convene a brief to start</p></div>
+                  <progress id="room_progress" max="7" value="0" aria-label="Agents complete"></progress>
+                </div>
+              </section>
+              <div class="live-caption-bar" id="live_caption_bar" aria-live="polite">
+                <span class="caption-speaker" id="caption_speaker">Latest takeaway</span>
+                <p class="caption-text" id="caption_text">Agent takeaways appear here as the session unfolds.</p>
               </div>
             </div>
-
-            <!-- Right: Full Discussion Transcript -->
-            <div class="panel room-feed-panel">
-              <div class="dept-header">
-                <span class="dept-title">Full Transcript</span>
-                <span class="mono-dim" id="transcript_turn_count">0 turns</span>
+            <section class="panel room-feed-panel" aria-labelledby="transcript_title">
+              <div class="transcript-header">
+                <div><h3 id="transcript_title" tabindex="-1">Live transcript</h3><span class="mono-dim" id="transcript_turn_count">0 turns</span></div>
+                <button type="button" class="btn btn-sm btn-secondary" id="jump_latest_btn" hidden>Latest ↓</button>
               </div>
-              <div class="room-feed" id="room_feed">
-                <div class="log-empty">Start a brief to watch the live round-table discussion and inspect full agent details here.</div>
+              <div class="room-feed" id="room_feed" tabindex="0" aria-label="Transcript turns">
+                <div class="transcript-empty" id="transcript_empty">
+                  <strong>No turns yet</strong>
+                  <p>Once you convene the board, each agent’s takeaway and full report will appear here.</p>
+                </div>
               </div>
+            <div class="voice-controls">
+              <span class="voice-engine-pill" id="voice_engine_pill" data-engine="muted">Voice off</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="voice_toggle_btn" aria-pressed="false">Enable voice</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="voice_speed_btn" aria-label="Speech speed: 1×">1×</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="voice_replay_btn" aria-label="Replay transcript audio" disabled>Replay</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="voice_skip_btn" disabled>Skip</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="voice_stop_btn" disabled>Stop</button>
             </div>
+            </section>
           </div>
         </section>
 
@@ -333,7 +312,7 @@
         <section class="page-section" id="page2">
           <div class="page-head">
             <div>
-              <p class="eyebrow">Department Deep Dive</p>
+
               <h2>Specialist Agent Analysis</h2>
               <p class="page-desc">All six department assessments feeding the CEO's final decision.</p>
             </div>
@@ -394,7 +373,7 @@
         <section class="page-section" id="page3">
           <div class="page-head page-head-row">
             <div>
-              <p class="eyebrow">Executive Synthesis</p>
+
               <h2>CEO Directive</h2>
               <p class="page-desc">Structured decision synthesized from all specialist reports and conflict resolution.</p>
             </div>
@@ -417,7 +396,7 @@
         <section class="page-section" id="page4">
           <div class="page-head">
             <div>
-              <p class="eyebrow">Stress Testing</p>
+
               <h2>Surprise Round</h2>
               <p class="page-desc">Inject a sudden market disruption to see how the Adaptive CEO revises the original strategy.</p>
             </div>
@@ -459,7 +438,7 @@
         <section class="page-section" id="page5">
           <div class="page-head page-head-row">
             <div>
-              <p class="eyebrow">Observability</p>
+
               <h2>Execution Trace</h2>
               <p class="page-desc">Timestamped LangGraph state transitions and error events for this session.</p>
             </div>
@@ -478,9 +457,8 @@
           </div>
         </section>
       </main>
-    </div>
   </div>
 
-  <script src="/assets/boardroom.js"></script>
+  <script src="/assets/boardroom.js?v=2"></script>
 </body>
 </html>
