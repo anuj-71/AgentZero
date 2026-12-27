@@ -1,0 +1,38 @@
+name: Dependency PR verification
+on:
+  push:
+    branches: [security/dependency-validation]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: [2, 3]
+    env:
+      APP_ENV: test
+      GEMINI_API_KEY: ''
+      PYTHONNOUSERSITE: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ matrix.pr }}/head
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --index-url https://pypi.org/simple -r requirements.txt
+      - run: python -m pip check
+      - run: python -m compileall -q app.py agents
+      - name: Local health smoke test (no provider calls)
+        run: |
+          python - <<'PY'
+          from app import app
+          with app.test_client() as client:
+              response = client.get('/health')
+              assert response.status_code == 200, response.status_code
+          PY
